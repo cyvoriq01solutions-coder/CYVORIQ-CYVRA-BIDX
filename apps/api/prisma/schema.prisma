@@ -1,0 +1,91 @@
+// CYVRA BidX - Prisma schema
+// Module: Identity & Auth (first real domain module).
+// Every other domain (Seller, Buyer, Corporate, Device, Auction, Finance,
+// Logistics) references User by id rather than owning identity itself.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  BUYER
+  SELLER
+  CORPORATE
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  ARCHIVED
+}
+
+enum KycStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  phone        String?    @unique
+  passwordHash String
+  role         UserRole
+  // Defaults to ACTIVE because email/phone verification isn't built yet in
+  // this module - PENDING exists for that future flow but nothing currently
+  // moves a user out of it, which would make PENDING-by-default a dead end.
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  refreshTokens RefreshToken[]
+  seller        Seller?
+
+  @@map("users")
+}
+
+// Refresh tokens are stored hashed (never plaintext) and are individually
+// revocable, so logout / compromise response doesn't require invalidating
+// every session for a user.
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// Seller is a separate aggregate from User, referenced by userId, not a
+// bag of extra fields on User - matches the Identity vs Seller domain
+// boundary from the architecture reference. Buyer, Corporate, Device, etc.
+// will follow the same pattern: their own table, User referenced by id.
+model Seller {
+  id           String    @id @default(uuid())
+  userId       String    @unique
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String
+  businessName String?
+  addressLine  String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String?
+  kycStatus    KycStatus @default(NOT_SUBMITTED)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@map("sellers")
+}
