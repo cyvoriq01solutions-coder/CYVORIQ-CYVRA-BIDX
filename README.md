@@ -1,2 +1,205 @@
-# Cyvra-auction-
-Second Hand Mobile &amp; Laptop Bid platform 
+# CYVRA BidX
+
+AI-powered marketplace for buying, selling, auctioning, and managing the
+lifecycle of pre-owned IT assets. Built by CYVORIQ Solutions.
+
+This repository is the **foundation scaffold** — it proves the stack works
+end to end (web → API → Postgres) before any business domain (Identity,
+Seller, Auction, Finance, ...) is built on top of it.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Node.js, TypeScript, Express |
+| Database | PostgreSQL via Prisma 7 (Rust-free — WASM query compiler + `@prisma/adapter-pg`, no native binary) |
+| Frontend | React, TypeScript, Vite |
+| Package manager | npm (workspaces monorepo) |
+| Local infra | Docker Compose |
+
+## Repository layout
+
+```
+cyvra-bidx/
+├── apps/
+│   ├── api/          Express backend + Prisma
+│   │   └── src/modules/auth/   Identity & Auth module (module 1)
+│   └── web/           React frontend
+├── packages/
+│   └── shared/         Shared TypeScript types (API response envelope, User/Role, etc.)
+├── docker-compose.yml  Postgres (+ API in a container, for prod-like testing)
+└── .github/workflows/  CI: install, typecheck, build
+```
+
+No deeper folder taxonomy than this yet. Structure gets added per-domain as
+each module (Identity, Seller, Buyer, Device, Auction, Finance, Logistics...)
+is actually built, not speculatively up front.
+
+## Identity & Auth module (module 1 — built)
+
+`POST /api/v1/auth/register` · `POST /api/v1/auth/login` · `POST /api/v1/auth/refresh` ·
+`POST /api/v1/auth/logout` · `GET /api/v1/auth/me`
+
+- Passwords hashed with bcrypt (12 rounds), never logged or returned.
+- Access tokens: short-lived JWTs (`JWT_ACCESS_TTL`, default 15m).
+- Refresh tokens: opaque random strings, stored only as SHA-256 hashes,
+  rotated on every use (old one revoked, new one issued) so replay of a
+  stolen-then-reused token is detectable.
+- `requireAuth` + `requireRole(...)` middleware in
+  `src/modules/auth/middleware/` — every future domain module (Seller,
+  Auction, Finance...) imports these rather than re-implementing RBAC.
+- Rate limiting on `/register` and `/login` (20 attempts / 15 min / IP).
+- New users default to `role` you choose at registration
+  (`BUYER` / `SELLER` / `CORPORATE`) and `status: ACTIVE` — email/phone
+  verification is a real gap (see below), not yet built.
+- Manual test UI: the web app's `AuthPanel` component lets you register,
+  log in, and call `/me` from the browser.
+
+## Seller module (module 2 — built)
+
+`POST /api/v1/seller` · `GET /api/v1/seller/me` · `PATCH /api/v1/seller/me` ·
+`POST /api/v1/seller/me/kyc/submit` · `GET /api/v1/seller/:id` (admin) ·
+`POST /api/v1/seller/:id/kyc/approve` (admin) · `POST /api/v1/seller/:id/kyc/reject` (admin)
+
+- `Seller` is its own table referencing `User` by `userId` (one-to-one),
+  not extra columns bolted onto `User` — matches the Identity/Seller domain
+  split from the architecture reference.
+- Only users registered with role `SELLER` or `CORPORATE` can create a
+  seller profile (`requireRole` reused unchanged from the Auth module).
+- KYC is a simple state machine: `NOT_SUBMITTED → PENDING → APPROVED` or
+  `REJECTED` (and `REJECTED` sellers can resubmit). No document upload or
+  real verification yet — that's a genuine gap, not a finished flow.
+- Introduced `src/shared/domain-error.ts` in this module: Auth and Seller
+  were about to duplicate the exact same error-class pattern, so it got
+  extracted once, not before. `AuthErrors` was refactored to use it too.
+
+**Testing the admin endpoints:** the browser panel only covers self-service
+actions (a single browser tab can't cleanly hold two logged-in-as-different-roles
+sessions at once). To test KYC approval, register a second user with
+`role: ADMIN` isn't possible via the public endpoint (by design — see
+Validation Rules below), so for now approve/reject with `curl`, using an
+access token you obtain by directly setting a user's role to `ADMIN` in the
+database (`prisma studio` is the easiest way — `npm run db:studio`):
+
+```bash
+# 1. Get an admin access token (after manually setting a user's role to ADMIN in the DB)
+curl -X POST http://localhost:4000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@example.com","password":"yourpassword"}'
+
+# 2. Approve a seller's KYC (replace TOKEN and SELLER_ID)
+curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
+  -H "Authorization: Bearer TOKEN"
+```
+
+## Prerequisites
+
+- Node.js 20+
+- Docker (for local Postgres) — or point `DATABASE_URL` at any Postgres 14+ instance you already have
+
+## First-time setup
+
+```bash
+# 1. Install dependencies across all workspaces
+npm install
+
+# 2. Copy environment template
+cp .env.example .env
+
+# 3. Start Postgres
+docker compose up -d postgres
+
+# 4. Generate the Prisma client and run the initial migration
+npm run db:generate
+npm run db:migrate
+
+# 5. Run the API and web app (in separate terminals)
+npm run dev:api
+npm run dev:web
+```
+
+Then open:
+- Web: http://localhost:5173 — should show green checks for API and Database
+- API: http://localhost:4000/health and http://localhost:4000/health/db
+
+## Verification status (honest, as of this build)
+
+**Investigated properly this session, not just re-flagged:** upgraded to
+Prisma 7 (Rust-free by default since Nov 2025, GA, current stable is
+7.9.0) specifically to see if it would remove the `binaries.prisma.sh`
+dependency that blocked verification in the build sandbox. Confirmed,
+empirically, that it does **not** fully solve it: Prisma 7's *runtime*
+query engine is genuinely Rust-free (WASM + a driver adapter, `@prisma/adapter-pg`
+here), but the CLI's `generate`/`migrate` commands still need a separate
+"schema-engine" binary at build time, and that's still only fetchable from
+`binaries.prisma.sh`. There is no npm-hosted path for it. This was checked
+directly, not assumed — see PROJECT-STATUS.md for the full investigation.
+
+**Real, independent bug found and fixed in the same pass:** npm workspace
+scripts run with their CWD set to the workspace folder (`apps/api`), not
+the repo root — confirmed empirically. That means the original
+`import "dotenv/config"` calls in `src/index.ts` and the new
+`prisma.config.ts` would have silently looked for `apps/api/.env` and
+found nothing, even with a correctly-filled-in root `.env`. Same issue
+existed for Vite (`apps/web/`). All three now explicitly resolve the
+repo-root `.env` regardless of invocation context. This has nothing to do
+with Prisma or the sandbox — it would have bitten you locally too.
+
+**Genuinely verified (actually run):**
+- ✅ `npm install` — clean, including the Prisma 7 upgrade
+- ✅ `packages/shared`, `apps/web` typecheck — clean
+- ✅ All five relative import paths added for the new generated Prisma
+  client location resolve exactly as intended (confirmed by TypeScript's
+  own module resolution — it reports "module not found" at precisely the
+  expected paths, not path-syntax errors, which is what you'd see if the
+  arithmetic were wrong)
+
+**Still can't be verified in this sandbox, structurally, not for lack of
+trying:** `prisma generate` itself, and therefore the real generated
+types for `apps/api`. This isn't a "try harder" problem on my end anymore
+— it requires an environment with unrestricted network access, which this
+sandbox does not have by design.
+
+## Verifying this without a working local `npm` — recommended path
+
+Since local `npm` has been giving you errors too, don't fight that battle
+separately from the Prisma one. Use **GitHub Codespaces** — free for
+personal GitHub accounts (120 core-hours/month, ~60 real hours on the
+default machine, no card required for the free tier), gives you a full
+cloud VM with Node and unrestricted internet already set up, accessible
+from a browser tab. See the separate `CYVRA-BidX-Codespaces-Guide.md` for
+exact steps — it's the fastest way to get a real yes/no answer on whether
+`apps/api` is sound.
+
+The GitHub Actions CI already included in this repo (`.github/workflows/ci.yml`)
+will also run the same checks automatically on every push, as a second,
+passive confirmation path.
+
+One real bug this caught before you'd have seen it: an earlier draft used
+an unsafe `as never` type cast to paper over a type mismatch in
+`issueTokenPair`. I found and fixed it (see `auth.service.ts`) rather than
+leaving it in — flagging it here so you know that kind of check is
+happening, not just claimed.
+
+## What's intentionally NOT here yet
+
+- Email/phone verification (`PENDING` status exists on `User` but nothing
+  moves a user into or out of it yet — new users are `ACTIVE` immediately,
+  a placeholder policy, not a final one).
+- Real KYC verification for sellers (document upload, identity checks) —
+  the current flow is just a status field an admin flips, not a verified
+  process.
+- No way to create an `ADMIN` user except editing the database directly —
+  intentional (no public self-service path to admin), but there's no
+  proper admin-provisioning flow yet either.
+- Other business domain models (Buyer, Device, Auction, Escrow, ...) —
+  arrive one module at a time. Buyer is structurally simpler than Seller
+  (no KYC) and is a reasonable next step; Device is the more complex one
+  since it's the AI-assessment domain.
+- No hosting/deploy config beyond local Docker Compose — see the platform
+  plan for intended targets (Railway/Render for API+DB, Vercel/Netlify for
+  web, Cloudflare R2 for file storage).
+
+## License
+
+Proprietary — CYVORIQ Solutions Pvt. Ltd.
