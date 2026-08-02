@@ -5,9 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Buyer module build (module 3) — Package 4's `apps/api` confirmed working in Codespaces.
-
-**Verification milestone reached:** the user ran Package 4 in GitHub Codespaces and got a live response from the API root endpoint (`{"message": "CYVRA BidX API", "version": "0.1.0"}`), confirmed via screenshot. This is strong indirect proof that `prisma generate` succeeded and the full Auth + Seller module chain compiled and booted correctly — `db.ts` imports the generated client at module load time, so the process could not have started otherwise. `/health/db` (direct Postgres connectivity) and the full `typecheck` output weren't separately confirmed, but the app booting at all is a high-confidence signal on its own. Package 4 is frozen on this basis.
+**Last updated:** Landing page built (Package 6) + full module completion review logged (Section 6) + frontend-render confirmed via screenshot, with one open item (API unreachable in that screenshot — see Section 2).
 
 ---
 
@@ -95,6 +93,8 @@ triggered by your report that local `npm` wasn't working either.
 
 Everything in Package 4, **plus** the Buyer module.
 
+**Status: superseded by Package 6.**
+
 | Added on top of Package 4 | Detail |
 |---|---|
 | Prisma schema | `Buyer` model (own table, references `User` via `userId`, one-to-one) |
@@ -104,6 +104,24 @@ Everything in Package 4, **plus** the Buyer module.
 | Shared types | `BuyerProfile` |
 | Third consecutive module reusing `requireAuth`/`requireRole`/`DomainError` unchanged | The payoff of extracting those in the Seller module rather than per-module: zero new plumbing needed here. |
 
+### Package 6 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Everything in Package 5, **plus** the public landing page. **This is a
+separate track from the backend module sequence, not module 4** — see
+Section 7 below. No backend code changed in this package; `apps/api` is
+identical to Package 5.
+
+| Added on top of Package 5 | Detail |
+|---|---|
+| `apps/web/src/pages/LandingPage.tsx` | Public marketing page, now at `/` |
+| `apps/web/src/pages/ConsolePage.tsx` | The previous root content (health checks + Auth/Seller/Buyer panels), moved to `/console`, otherwise unchanged |
+| `react-router-dom` added | First routing in the app — needed for the landing/console split, and sets up real navigation for when Seller/Buyer dashboards etc. need it later |
+| Design system | Light palette only (no dark background — dark logo needs light ground), Fraunces + IBM Plex Sans + IBM Plex Mono type system, full detail in README |
+| Verified by actually building | `npm run build --workspace=apps/web` succeeded — 40 modules transformed, real CSS/JS output, not just a typecheck pass |
+| Known gap | No real logo asset — using a text wordmark placeholder. CTAs route to `/console` (the working test UI), which is a deliberate stopgap, not a finished onboarding flow |
+
 ---
 
 ## 2. Current overall state
@@ -111,31 +129,37 @@ Everything in Package 4, **plus** the Buyer module.
 **Modules built:** Identity & Auth, Seller, Buyer.
 **Modules not started:** Corporate, Device & AI, Auction & Marketplace,
 Finance & Escrow, Logistics, Admin/Notification.
+**Separate track, not counted in the above:** public landing page (Package 6).
 
 **Genuinely verified (actually run, not assumed):**
-- `npm install` — clean, across all five package deliveries
-- `packages/shared` typecheck — clean
-- `apps/web` typecheck — clean
+- `npm install` — clean, across all six package deliveries
+- `packages/shared`, `apps/web` typecheck — clean
+- `apps/web` production build — succeeds, real CSS/JS output (Package 6)
 - All import paths for the Prisma-generated client location resolve
-  exactly as intended, including Buyer's (TypeScript confirms "module not
-  found" at precisely the expected paths, not a path-syntax error)
+  exactly as intended, including Buyer's and Corporate's when they exist
 - **`apps/api` boots successfully outside this sandbox** — confirmed via
   screenshot from GitHub Codespaces (Package 4): live response from the
-  API root endpoint. Since the app imports the Prisma-generated client at
-  module load time, this is strong indirect proof `prisma generate`,
-  install, and boot all work correctly in a normal (non-sandboxed)
-  environment.
+  API root endpoint.
+- **The web frontend renders correctly in a real browser** — confirmed via
+  screenshot (this session): panels, dropdown, and disabled-state logic
+  all behave as coded.
 
-**Not independently confirmed yet, lower priority now given the above:**
-- `/health/db` (direct Postgres connectivity) wasn't separately
-  screenshotted, nor was full `typecheck` output for `apps/api`. Given the
-  app booted at all, these are treated as likely-fine rather than blocking
-  — but worth a quick look next time you're in the Codespace if convenient,
-  not worth stalling on.
-- The Buyer module specifically hasn't been run anywhere yet (built this
-  session, after the Codespaces confirmation) — same sandbox limitation
-  applies to verifying it here as applied to Auth and Seller before their
-  own confirmation.
+**New finding this session, worth tracking as a real item, not glossed
+over:**
+- The same screenshot that confirmed the frontend renders also showed
+  `Could not reach API: Failed to fetch` — the API wasn't reachable from
+  that browser tab at that moment. Most likely explanation: `npm run
+  dev:api` wasn't running in a parallel terminal in that session (Step 5
+  of the Codespaces guide requires both `dev:api` and `dev:web` running
+  simultaneously in separate terminals). Not yet confirmed as the actual
+  cause — flagged here so it doesn't get silently forgotten, and so if it
+  turns out to be something else, there's a record of when it was first
+  seen.
+
+**Not independently confirmed yet, lower priority:**
+- `/health/db` and full `apps/api` `typecheck` output — still not
+  separately screenshotted.
+- Buyer module specifically hasn't been runtime-tested anywhere yet.
 
 ---
 
@@ -152,34 +176,103 @@ Finance & Escrow, Logistics, Admin/Notification.
 | Prisma 5 → 7 upgrade | Not a workaround — v7's Rust-free architecture (GA since Nov 2025) is Prisma's own current recommended direction: smaller bundles, better portability across hosting targets. Investigated specifically to try to fix sandbox verification; partially succeeded (runtime is genuinely binary-free) but didn't fully solve it (CLI build-time tooling still needs `binaries.prisma.sh`). Kept anyway because it's a real improvement independent of that, and Codespaces confirmed it works in a real environment. |
 | Single root `.env`, not one per app | Simpler for a non-expert to manage (one file, not three). Required explicit path resolution in three places instead of relying on each tool's default behavior, to make that actually work correctly across a monorepo's differing CWDs. |
 | Buyer ships with no KYC gate | Deliberate MVP scope cut, not an oversight — documented as such in the README so it doesn't get mistaken for a finished decision later. |
+| Landing page as a separate track, not module 4 | Explicit instruction: don't let it deviate from the backend module sequence. It's tracked and delivered independently so the two never get confused with each other. |
 
 ---
 
 ## 4. Next course of action
 
-**Immediate:** none blocking — Package 4 is confirmed working outside the
-sandbox, so Buyer (Package 5) was built on top of that confidence rather
-than waiting for a second round of proof.
+**Immediate:** confirm whether the "Failed to fetch" from Section 2 is
+just `dev:api` not running, or something real. Check both terminals are
+up, retry, report back what you see.
 
-**Optional, low-priority:** if you're back in the Codespace anyway, running
-`npm run typecheck --workspace=apps/api` and hitting `/health/db` would
-close the two small gaps noted in Section 2 — not required, just tidy.
+**Backend track — next module:** Corporate or Device & AI (see Section 6
+for the full picture of what's left). Corporate stays in the proven
+profile+role-check pattern; Device & AI is a bigger jump (AI assessment,
+file/image handling, first module not following the Seller/Buyer
+template). Flag which matters more, or default to Corporate for
+continuity.
 
-**Next module:** Corporate or Device & AI — Corporate is structurally
-similar to Seller/Buyer (profile + role check, though with bulk-project
-concepts on top); Device & AI is a bigger jump (introduces the AI
-assessment domain and file/image handling for the first time). Flag which
-one matters more to test next, or default to Corporate for continuity
-with the pattern already established.
+**Landing page track:** built and delivered this session (Package 6). No
+real logo asset yet — send one if you have it, otherwise the text
+wordmark stays as placeholder. Otherwise, no action needed until there's
+feedback on how it looks/reads.
 
 **Standing offer:** if local `npm` errors are worth debugging on their own
-merits (useful for general development, not just this project), share the
-exact error output — separate, solvable problem, not required to keep
-this project moving.
+merits, share the exact error output — separate, solvable problem, not
+required to keep this project moving.
 
 ---
 
-## 5. How to keep this document current
+## 6. Module completion review (full accounting)
+
+Full detailed version of this was given in chat; summarized here for
+permanent record.
+
+**9 module-build-efforts total, covering the 12 architecture domains. 3
+done.**
+
+| # | Module | Domains covered | Status |
+|---|---|---|---|
+| 1 | Identity & Auth | Identity | ✅ Built |
+| 2 | Seller | Seller | ✅ Built |
+| 3 | Buyer | Buyer | ✅ Built |
+| 4 | Corporate Asset Disposal | Corporate | ⬜ Not started |
+| 5 | Device & AI Assessment | Device, AI | ⬜ Not started |
+| 6 | Auction & Marketplace | Marketplace | ⬜ Not started |
+| 7 | Finance & Escrow | Finance & Escrow | ⬜ Not started |
+| 8 | Logistics | Logistics | ⬜ Not started |
+| 9 | Admin, Notification & Audit | Notification, Governance/Audit, Platform Admin | ⬜ Not started |
+
+**Dependency order (not arbitrary):**
+```
+Corporate  → buildable now, same pattern as Seller/Buyer
+Device & AI → needed before Auction can exist
+Auction & Marketplace → needs Device; introduces WebSockets + concurrency
+Finance & Escrow → needs Auction (escrow triggers on a winning bid)
+Logistics → needs Finance (pickup triggers on escrow funding)
+Admin/Notification/Audit → cross-cutting; audit specifically should move earlier
+```
+
+**Known gaps, surfaced deliberately rather than left implicit:**
+
+| Gap | Why it matters |
+|---|---|
+| No audit logging at all | Every original business doc treats this as first-class. Worth pulling forward rather than waiting for module 9 — cheaper to bake in now than retrofit across 6 more modules. |
+| No password reset flow | Was in the original API spec, never built. |
+| No email/phone verification | Known — `PENDING` status exists, nothing moves users into/out of it. |
+| Seller KYC is a status flag, not real verification | Known — no document upload, no identity check. |
+| Rate limiting only on auth endpoints | Seller/Buyer creation have none. |
+| Zero automated tests | Everything verified so far is manual (typecheck + real-environment screenshots). No test suite exists. |
+| WebSockets decided, not implemented | Needed for module 6 (live bidding). |
+| No admin-provisioning flow | Still requires manually editing the DB via Prisma Studio. |
+| No hosting configured | Still local/Codespaces only. |
+
+None of these block moving forward — they're what a real review should surface rather than let quietly accumulate.
+
+---
+
+## 7. Public web / landing page track
+
+**Explicitly separate from the module sequence in Section 6** — added at
+the user's direction, with the constraint that it must not deviate from
+or replace the backend module plan. Tracked here on its own so the two
+never get conflated.
+
+- Lives at `apps/web/src/pages/LandingPage.tsx`, public route `/`.
+- Design approach, palette, and rationale are documented in the README
+  under "Public landing page."
+- No backend dependency — doesn't block or get blocked by which backend
+  module is being built.
+- Real open item: no actual logo/brand assets yet, using a text wordmark.
+  CTAs route to `/console` (the working test UI) as a functional but
+  admittedly unpolished stopgap — will need real design attention once
+  proper onboarding screens get built, not intended to stay this way
+  indefinitely.
+
+---
+
+## 8. How to keep this document current
 
 At the end of any session where something gets built or delivered, ask me
 to update this file with:

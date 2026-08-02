@@ -110,6 +110,45 @@ curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
   primitives unchanged, which is the actual payoff of extracting them
   early rather than per-module ceremony.
 
+## Public landing page (separate track, not a backend module)
+
+`apps/web/src/pages/LandingPage.tsx` — the public-facing marketing page,
+now living at `/`. The previous root content (health checks + the
+Auth/Seller/Buyer test panels) moved to `/console` and is unchanged
+otherwise — `apps/web/src/pages/ConsolePage.tsx`.
+
+**This is intentionally a separate workstream from the Corporate → Device →
+Auction → Finance → Logistics → Admin backend sequence**, not a
+replacement for module 4. It exists because the web portal needs a public
+face regardless of backend progress, and design work doesn't block or get
+blocked by domain-module work.
+
+- Light palette only (paper white / navy / teal) — no dark background,
+  since a dark logo needs light ground to read against.
+- Type system: Fraunces (display headlines) + IBM Plex Sans (body) + IBM
+  Plex Mono (bid numbers, device specs) — chosen because the mono face
+  ties directly into this business's actual vernacular (hardware
+  fingerprints, audit trails, serial numbers), not a generic pairing.
+- The hero's signature element is a real, working comparison: a static
+  "typical instant-quote" price next to an animated climbing "CYVRA
+  auction" price for the same device — demonstrates the core
+  differentiator (bidding beats fixed quotes) rather than just claiming
+  it. Respects `prefers-reduced-motion` (shows the final value
+  immediately, no animation, for anyone with that setting on).
+- All copy is grounded in the actual business case and lifecycle
+  documents — problem statements, the four-step Verify → Bid → Escrow →
+  Settle flow, and the Home/Enterprise segment split are not invented
+  placeholder text.
+- "List your device" and "Sign in" CTAs route to `/console` — genuinely
+  functional (you can register and test the real flow), not dead links.
+  Worth knowing this is a deliberate stopgap: `/console` is the working
+  test UI, not a polished onboarding screen. That gap is real and will
+  need real design attention once auth/seller/buyer UI gets built out
+  properly, not just left as-is indefinitely.
+- **No real logo asset yet** — using a text wordmark ("CYVRA") as a
+  placeholder. If you have actual brand/logo files, send them and this
+  gets swapped in properly rather than staying a text placeholder.
+
 ## Prerequisites
 
 - Node.js 20+
