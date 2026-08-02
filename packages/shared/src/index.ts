@@ -58,3 +58,18 @@ export interface SellerProfile {
   country: string | null;
   kycStatus: KycStatus;
 }
+
+// ---- Buyer (module 3) ----
+
+export interface BuyerProfile {
+  id: string;
+  userId: string;
+  displayName: string;
+  businessName: string | null;
+  gstNumber: string | null;
+  addressLine: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+}

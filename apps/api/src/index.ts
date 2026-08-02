@@ -5,6 +5,7 @@ import cors from "cors";
 import express from "express";
 import { errorHandler } from "./middleware/error-handler.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { buyerRouter } from "./modules/buyer/buyer.routes.js";
 import { sellerRouter } from "./modules/seller/seller.routes.js";
 import { healthRouter } from "./routes/health.js";
 
@@ -26,6 +27,7 @@ app.use(express.json());
 app.use(healthRouter);
 app.use("/api/v1/auth", authRouter);
 app.use("/api/v1/seller", sellerRouter);
+app.use("/api/v1/buyer", buyerRouter);
 
 app.get("/", (_req, res) => {
   res.json({ message: "CYVRA BidX API", version: "0.1.0" });

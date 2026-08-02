@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AuthResult, HealthStatus } from "@cyvra/shared";
 import { AuthPanel } from "./AuthPanel.js";
+import { BuyerPanel } from "./BuyerPanel.js";
 import { SellerPanel } from "./SellerPanel.js";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
@@ -42,6 +43,7 @@ export function App() {
 
       <AuthPanel onAuthenticated={setSession} />
       <SellerPanel accessToken={session?.accessToken ?? null} />
+      <BuyerPanel accessToken={session?.accessToken ?? null} />
     </main>
   );
 }

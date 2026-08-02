@@ -48,6 +48,7 @@ model User {
 
   refreshTokens RefreshToken[]
   seller        Seller?
+  buyer         Buyer?
 
   @@map("users")
 }
@@ -88,4 +89,28 @@ model Seller {
   updatedAt    DateTime  @updatedAt
 
   @@map("sellers")
+}
+
+// Buyer is deliberately simpler than Seller: no KYC state machine in this
+// MVP. Business-buyer fields (businessName, gstNumber) exist for the
+// "Registered Business" persona from the business docs but aren't gated
+// behind any verification yet - that's a real gap, not a finished flow,
+// same as Seller's KYC being just a status flag rather than real
+// verification.
+model Buyer {
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String
+  businessName String?
+  gstNumber    String?
+  addressLine  String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("buyers")
 }

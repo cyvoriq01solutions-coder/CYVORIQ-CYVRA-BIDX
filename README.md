@@ -92,6 +92,24 @@ curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
   -H "Authorization: Bearer TOKEN"
 ```
 
+## Buyer module (module 3 — built)
+
+`POST /api/v1/buyer` · `GET /api/v1/buyer/me` · `PATCH /api/v1/buyer/me` ·
+`GET /api/v1/buyer/:id` (admin)
+
+- Deliberately simpler than Seller: **no KYC state machine.** A user with
+  role `BUYER` can create a profile and immediately participate — no
+  approval gate. This is an MVP simplification, not a permanent policy;
+  the original business docs describe verification requirements for
+  larger/business buyers that aren't implemented here yet.
+  `businessName`/`gstNumber` fields exist on the model for that future
+  "Registered Business" persona but aren't validated or gated on anything
+  right now.
+- Same `requireAuth`/`requireRole` middleware, same `DomainError` pattern,
+  same response envelope — third module in a row reusing the same
+  primitives unchanged, which is the actual payoff of extracting them
+  early rather than per-module ceremony.
+
 ## Prerequisites
 
 - Node.js 20+
@@ -192,10 +210,9 @@ happening, not just claimed.
 - No way to create an `ADMIN` user except editing the database directly —
   intentional (no public self-service path to admin), but there's no
   proper admin-provisioning flow yet either.
-- Other business domain models (Buyer, Device, Auction, Escrow, ...) —
-  arrive one module at a time. Buyer is structurally simpler than Seller
-  (no KYC) and is a reasonable next step; Device is the more complex one
-  since it's the AI-assessment domain.
+- Other business domain models (Corporate, Device, Auction, Escrow, ...) —
+  arrive one module at a time. Device is the more complex one next in line
+  (AI assessment domain), or Corporate if bulk B2B disposal matters sooner.
 - No hosting/deploy config beyond local Docker Compose — see the platform
   plan for intended targets (Railway/Render for API+DB, Vercel/Netlify for
   web, Cloudflare R2 for file storage).
