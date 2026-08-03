@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Landing page built (Package 6) + full module completion review logged (Section 6) + frontend-render confirmed via screenshot, with one open item (API unreachable in that screenshot — see Section 2).
+**Last updated:** Package 7 re-verified clean-room (confirmed correct via real HTTP testing) after a reported "can't see the landing page" issue; deployment configs and guide added (Render + Netlify) as the structural fix.
 
 ---
 
@@ -122,9 +122,9 @@ identical to Package 5.
 | Verified by actually building | `npm run build --workspace=apps/web` succeeded — 40 modules transformed, real CSS/JS output, not just a typecheck pass |
 | Known gap | No real logo asset — using a text wordmark placeholder. CTAs route to `/console` (the working test UI), which is a deliberate stopgap, not a finished onboarding flow |
 
-### Package 7 — current (this session's output)
+### Package 7
 
-**Status: current source of truth. Use this one.**
+**Status: superseded by Package 8.**
 
 Everything in Package 6, **plus** the real CYVORIQ Solutions logo.
 
@@ -136,6 +136,43 @@ Everything in Package 6, **plus** the real CYVORIQ Solutions logo.
 | Nav updated | Text wordmark placeholder replaced with the real logo image |
 | `CYVRA-BidX-Updating-Your-Repo-Guide.md` | New doc — directly answers "do packages layer or replace" (replace, always) |
 | Verified by actually building | Confirmed both image files land correctly in `dist/` after `vite build`, at the paths the code references |
+
+### Package 8 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Triggered by the user reporting Package 7's logo/landing page wasn't
+visible in either GitHub or Codespaces.
+
+**Re-verification performed (not just re-asserted):** extracted the
+exact delivered Package 7 zip into a completely clean directory, fresh
+`npm install`, fresh typecheck, fresh build, then **actually served the
+built output over real HTTP** and confirmed via `curl`:
+- `index.html` correctly references the JS/CSS bundle and favicon
+- `/logo.png` and `/favicon.png` both return `200 OK` with correct
+  content-type and byte-for-byte expected file sizes
+
+**Conclusion: Package 7's code and zip contents are confirmed correct.**
+The reported issue is happening somewhere in the user's environment
+(stale install, wrong URL/route, cached Codespace), not in what was
+shipped. See Section 4 for the troubleshooting checklist given to the
+user.
+
+**One real, independent bug found during re-verification anyway:** a
+stale `packages/shared/dist/` build artifact had been accidentally
+included in the Package 7 zip (leftover from an earlier local build
+during testing, swept up by an incomplete exclude pattern on the `zip`
+command). Harmless in practice — nothing references `dist/`, only
+`src/` per `packages/shared/package.json` — but sloppy, and fixed: the
+stray folder is removed and the zip command tightened.
+
+| Added on top of Package 7 | Detail |
+|---|---|
+| `render.yaml` | Render Blueprint — API (Docker) + Postgres, defined as code |
+| `netlify.toml` | Netlify build config for the frontend, including the SPA redirect rule React Router needs (without it, refreshing on `/console` would 404) |
+| `db:migrate:deploy` script added | Production-safe migration command (`prisma migrate deploy`, non-interactive) — the existing `db:migrate` (`prisma migrate dev`) is dev-only and would hang waiting for interactive input in a deploy pipeline |
+| `CYVRA-BidX-Deployment-Guide.md` | New doc — step-by-step Render + Netlify deployment, with researched-and-cited reasoning: Netlify over Vercel (Vercel's free tier explicitly prohibits commercial use), Render's paid tier over free (free Postgres expires ~30 days), realistic cost (~$14/month, not free) |
+| Stray build artifact removed | See above |
 
 ---
 
@@ -197,25 +234,39 @@ over:**
 
 ## 4. Next course of action
 
-**Strategic decision made this session (important — supersedes the "Corporate
-vs Device & AI" open question from Section 6):** V1 scope is frozen as
-what's already built — Identity & Auth, Seller, Buyer, and the landing
-page. Corporate, Device & AI, and specifically the AI-assessment piece
-are all **deferred until after V1 is actually hosted and live**, not
-decided now. Current priority: get the existing scope into a deployable,
-"sustainable to host" state.
+**Immediate — troubleshooting checklist for the reported "can't see the
+landing page/logo" issue**, in order of likelihood (Package 7 itself is
+confirmed correct — see Package 8 entry in Section 1):
 
-**Immediate:**
-1. Package 7 (real logo) delivered — see Section 1.
-2. Hosting/deployment readiness work starts now (Section 9, below) —
-   this is the actual next coding priority, not a new backend module.
+1. **Did you run `npm install` again after extracting the new zip?**
+   `react-router-dom` was added in Package 6. If it's missing from
+   `node_modules`, the app fails to start. Most likely cause.
+2. **Which URL/path are you actually on?** The landing page is at `/`.
+   If a browser tab or bookmark is still pointing at `/console` from
+   testing an earlier package, that page still exists and still works,
+   but it's not the landing page — easy to mix up.
+3. **Old Codespace vs. new code** — if reusing a previously-opened
+   Codespace, confirm the new zip's files actually replaced the old ones
+   there (see `CYVRA-BidX-Updating-Your-Repo-Guide.md`), not just on your
+   local machine.
+4. **Viewing files on github.com itself is not the same as running the
+   app** — GitHub's file browser shows source code, it doesn't execute
+   React and render a live page. If that's what was tried, that's a
+   misunderstanding of what GitHub's UI does, not a bug.
+
+**Real, structural fix, not just this-instance troubleshooting:**
+deployment work (Section covered by Package 8) gets this onto a
+permanent URL — no terminals, no "did I npm install," no port confusion.
+This is the actual next priority, not another backend module.
+
+**Strategic decision from last session, still standing:** V1 scope is
+frozen as what's already built — Identity & Auth, Seller, Buyer, landing
+page. Corporate, Device & AI, and the AI-assessment piece specifically
+are deferred until V1 is actually hosted and live.
 
 **Parked until after V1 hosting, not forgotten:**
 - Corporate module
 - Device & AI module (including the AI-assessment call itself)
-- The "Failed to fetch" API-unreachable finding from last session —
-  worth a quick check next time you're in an environment, not blocking
-  hosting work
 
 **Standing offer:** if local `npm` errors are worth debugging on their own
 merits, share the exact error output — separate, solvable problem, not

@@ -152,6 +152,15 @@ blocked by domain-module work.
   combined — the original was full-resolution and far larger than
   needed for a ~50px-tall nav mark.
 
+## Deploying to a real, permanent URL
+
+See `CYVRA-BidX-Deployment-Guide.md` — Render (API + Postgres) + Netlify
+(frontend), with the reasoning for that specific choice (Vercel's free
+tier prohibits commercial use, Render's free Postgres expires after ~30
+days) and realistic monthly cost (~$14/month for a genuinely persistent
+setup, not the free tier). `render.yaml` and `netlify.toml` at the repo
+root are the actual deploy configs.
+
 ## Prerequisites
 
 - Node.js 20+
