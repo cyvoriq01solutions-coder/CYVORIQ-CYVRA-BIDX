@@ -104,9 +104,9 @@ Everything in Package 4, **plus** the Buyer module.
 | Shared types | `BuyerProfile` |
 | Third consecutive module reusing `requireAuth`/`requireRole`/`DomainError` unchanged | The payoff of extracting those in the Seller module rather than per-module: zero new plumbing needed here. |
 
-### Package 6 — current (this session's output)
+### Package 6
 
-**Status: current source of truth. Use this one.**
+**Status: superseded by Package 7.**
 
 Everything in Package 5, **plus** the public landing page. **This is a
 separate track from the backend module sequence, not module 4** — see
@@ -121,6 +121,21 @@ identical to Package 5.
 | Design system | Light palette only (no dark background — dark logo needs light ground), Fraunces + IBM Plex Sans + IBM Plex Mono type system, full detail in README |
 | Verified by actually building | `npm run build --workspace=apps/web` succeeded — 40 modules transformed, real CSS/JS output, not just a typecheck pass |
 | Known gap | No real logo asset — using a text wordmark placeholder. CTAs route to `/console` (the working test UI), which is a deliberate stopgap, not a finished onboarding flow |
+
+### Package 7 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Everything in Package 6, **plus** the real CYVORIQ Solutions logo.
+
+| Added on top of Package 6 | Detail |
+|---|---|
+| `apps/web/public/logo.png` | Real logo, cropped from the source file to remove excess padding, resized 1536px→600px wide (only ever displayed ~50px tall) |
+| `apps/web/public/favicon.png` | Icon-only crop (no wordmark — text is illegible at favicon size), square canvas, 256×256 |
+| Compression | Original upload was ~2MB; both assets combined now ~107KB |
+| Nav updated | Text wordmark placeholder replaced with the real logo image |
+| `CYVRA-BidX-Updating-Your-Repo-Guide.md` | New doc — directly answers "do packages layer or replace" (replace, always) |
+| Verified by actually building | Confirmed both image files land correctly in `dist/` after `vite build`, at the paths the code references |
 
 ---
 
@@ -182,21 +197,25 @@ over:**
 
 ## 4. Next course of action
 
-**Immediate:** confirm whether the "Failed to fetch" from Section 2 is
-just `dev:api` not running, or something real. Check both terminals are
-up, retry, report back what you see.
+**Strategic decision made this session (important — supersedes the "Corporate
+vs Device & AI" open question from Section 6):** V1 scope is frozen as
+what's already built — Identity & Auth, Seller, Buyer, and the landing
+page. Corporate, Device & AI, and specifically the AI-assessment piece
+are all **deferred until after V1 is actually hosted and live**, not
+decided now. Current priority: get the existing scope into a deployable,
+"sustainable to host" state.
 
-**Backend track — next module:** Corporate or Device & AI (see Section 6
-for the full picture of what's left). Corporate stays in the proven
-profile+role-check pattern; Device & AI is a bigger jump (AI assessment,
-file/image handling, first module not following the Seller/Buyer
-template). Flag which matters more, or default to Corporate for
-continuity.
+**Immediate:**
+1. Package 7 (real logo) delivered — see Section 1.
+2. Hosting/deployment readiness work starts now (Section 9, below) —
+   this is the actual next coding priority, not a new backend module.
 
-**Landing page track:** built and delivered this session (Package 6). No
-real logo asset yet — send one if you have it, otherwise the text
-wordmark stays as placeholder. Otherwise, no action needed until there's
-feedback on how it looks/reads.
+**Parked until after V1 hosting, not forgotten:**
+- Corporate module
+- Device & AI module (including the AI-assessment call itself)
+- The "Failed to fetch" API-unreachable finding from last session —
+  worth a quick check next time you're in an environment, not blocking
+  hosting work
 
 **Standing offer:** if local `npm` errors are worth debugging on their own
 merits, share the exact error output — separate, solvable problem, not

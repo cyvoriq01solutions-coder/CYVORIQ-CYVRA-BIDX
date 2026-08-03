@@ -46,7 +46,7 @@ export function LandingPage() {
     <div className="landing">
       <div className="landing__container">
         <nav className="landing__nav">
-          <span className="landing__wordmark">CYVRA</span>
+          <img src="/logo.png" alt="CYVORIQ Solutions" className="landing__logo" />
           <div className="landing__nav-links">
             <a href="#how-it-works">How it works</a>
             <a href="#trust">Trust &amp; security</a>

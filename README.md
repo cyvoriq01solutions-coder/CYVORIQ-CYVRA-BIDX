@@ -145,9 +145,12 @@ blocked by domain-module work.
   test UI, not a polished onboarding screen. That gap is real and will
   need real design attention once auth/seller/buyer UI gets built out
   properly, not just left as-is indefinitely.
-- **No real logo asset yet** — using a text wordmark ("CYVRA") as a
-  placeholder. If you have actual brand/logo files, send them and this
-  gets swapped in properly rather than staying a text placeholder.
+- **Real logo now in place** — `apps/web/public/logo.png` (nav) and
+  `apps/web/public/favicon.png` (browser tab), both derived from the
+  actual CYVORIQ Solutions logo you provided. Cropped, transparency
+  preserved, and compressed from the original ~2MB source down to ~107KB
+  combined — the original was full-resolution and far larger than
+  needed for a ~50px-tall nav mark.
 
 ## Prerequisites
 
