@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Package 7 re-verified clean-room (confirmed correct via real HTTP testing) after a reported "can't see the landing page" issue; deployment configs and guide added (Render + Netlify) as the structural fix.
+**Last updated:** First real production deploy failure (Render) diagnosed from the actual log, root cause confirmed, fixed, and verified via isolated build-order testing.
 
 ---
 
@@ -173,6 +173,44 @@ stray folder is removed and the zip command tightened.
 | `db:migrate:deploy` script added | Production-safe migration command (`prisma migrate deploy`, non-interactive) — the existing `db:migrate` (`prisma migrate dev`) is dev-only and would hang waiting for interactive input in a deploy pipeline |
 | `CYVRA-BidX-Deployment-Guide.md` | New doc — step-by-step Render + Netlify deployment, with researched-and-cited reasoning: Netlify over Vercel (Vercel's free tier explicitly prohibits commercial use), Render's paid tier over free (free Postgres expires ~30 days), realistic cost (~$14/month, not free) |
 | Stray build artifact removed | See above |
+
+**Status: superseded by Package 9 — this package's Render deployment
+guide had a real, confirmed bug (see below). Package 9 fixes it.**
+
+### Package 9 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Triggered by an actual Render deploy failure (`renderlog.txt` provided by
+the user) — first real production build failure encountered.
+
+**Root cause, confirmed by reading the log precisely, not guessed:**
+Render's log showed `Running build command 'npm install; npm run
+build'...` — meaning Render auto-detected a plain Node.js service and ran
+the **root** `npm run build` script directly, not the Dockerfile. The
+Dockerfile correctly ran `prisma generate` before compiling; the root
+`package.json`'s `build` script never did. Result: `tsc` failed with
+`Cannot find module './generated/prisma/client.js'` across six files —
+exactly the files that import the generated Prisma client, because it
+was never generated in this build path.
+
+**Fix:**
+| File | Change |
+|---|---|
+| Root `package.json` | `build` script now runs `db:generate` for `apps/api` before compiling it |
+| Root `package.json` | Added a root `start` script (`npm start` → launches the API) — the next thing that would have failed once the build succeeded, since Render's native path also needs a start command and none existed at the root |
+| `CYVRA-BidX-Deployment-Guide.md` | Rewritten to document Render's plain Node.js path as primary (what's actually being used), with exact Build/Start Command and environment variable settings, plus explicit instructions for fixing an already-existing Render service rather than only covering creating a new one |
+| `render.yaml` | Kept as the alternate Docker-based path, clearly labeled as secondary now |
+
+**Verification method, given this sandbox still cannot run `prisma
+generate` itself (same restriction as always):** temporarily stubbed
+just the generated client's shape (types + a minimal `PrismaClient`
+class) to isolate and test the actual bug — build *ordering* — separately
+from the already-proven-elsewhere fact that `prisma generate` itself
+works in real unrestricted environments (Codespaces screenshot,
+earlier). With the stub in place, ran the exact remaining build chain
+(`shared → api → web`) and confirmed it completes cleanly end to end.
+Stub deleted before packaging — confirmed not shipped.
 
 ---
 

@@ -1,3 +1,8 @@
+# Render Blueprint - the Docker-based deployment path.
+# Not the primary documented path anymore - see CYVRA-BidX-Deployment-Guide.md,
+# which now documents Render's plain Node.js path (New -> Web Service) since
+# that's what actually gets used via Render's default auto-detection. This
+# file still works if you specifically choose New -> Blueprint instead.
 services:
   - type: web
     name: cyvra-bidx-api
