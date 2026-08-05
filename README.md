@@ -110,6 +110,24 @@ curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
   primitives unchanged, which is the actual payoff of extracting them
   early rather than per-module ceremony.
 
+## Corporate module (module 4 — built)
+
+`POST /api/v1/corporate` · `GET /api/v1/corporate/me` · `PATCH /api/v1/corporate/me` ·
+`POST /api/v1/corporate/me/compliance/submit` · `GET /api/v1/corporate/:id` (admin) ·
+`POST /api/v1/corporate/:id/compliance/approve` (admin) · `POST /api/v1/corporate/:id/compliance/reject` (admin)
+
+- Mirrors Seller's structure almost exactly — `Organization` is its own
+  table, one per `CORPORATE`-role user, with a compliance status flag
+  (`NOT_SUBMITTED → PENDING → APPROVED`/`REJECTED`) standing in for real
+  GST/PAN verification, same MVP simplification as Seller's KYC.
+- **Deliberately deferred:** Department, Disposal Project, and Asset
+  Batch concepts from the architecture reference — they don't make sense
+  before the Device domain exists to actually dispose assets into. This
+  module is the account/compliance layer only, not the bulk-disposal
+  workflow.
+- Fourth module in a row reusing `requireAuth`/`requireRole`/`DomainError`
+  with zero new plumbing.
+
 ## Public landing page (separate track, not a backend module)
 
 `apps/web/src/pages/LandingPage.tsx` — the public-facing marketing page,

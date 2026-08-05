@@ -33,6 +33,13 @@ enum KycStatus {
   REJECTED
 }
 
+enum ComplianceStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
@@ -49,6 +56,7 @@ model User {
   refreshTokens RefreshToken[]
   seller        Seller?
   buyer         Buyer?
+  organization  Organization?
 
   @@map("users")
 }
@@ -113,4 +121,30 @@ model Buyer {
   updatedAt    DateTime @updatedAt
 
   @@map("buyers")
+}
+
+// Organization is Corporate's aggregate - mirrors Seller's KYC pattern
+// (compliance status as a flag, not real verification yet) since the
+// business docs emphasize GST/PAN verification for corporate accounts
+// even more than individual seller KYC. Department/DisposalProject/
+// AssetBatch concepts from the architecture reference are deliberately
+// deferred - they don't make sense before the Device domain exists to
+// disposal assets into.
+model Organization {
+  id               String            @id @default(uuid())
+  userId           String            @unique
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  legalName        String
+  gstNumber        String?
+  panNumber        String?
+  addressLine      String?
+  city             String?
+  state            String?
+  postalCode       String?
+  country          String?
+  complianceStatus ComplianceStatus  @default(NOT_SUBMITTED)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@map("organizations")
 }

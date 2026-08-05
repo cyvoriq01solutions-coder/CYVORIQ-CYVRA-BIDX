@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** First real production deploy failure (Render) diagnosed from the actual log, root cause confirmed, fixed, and verified via isolated build-order testing.
+**Last updated:** Corporate module built (module 4) + Neon database recommendation added to deployment guide + logo enlarged. API-connection and broken-link issues on the live Netlify site are known and explicitly deferred per user request, not resolved yet.
 
 ---
 
@@ -177,9 +177,9 @@ stray folder is removed and the zip command tightened.
 **Status: superseded by Package 9 — this package's Render deployment
 guide had a real, confirmed bug (see below). Package 9 fixes it.**
 
-### Package 9 — current (this session's output)
+### Package 9
 
-**Status: current source of truth. Use this one.**
+**Status: superseded by Package 10.**
 
 Triggered by an actual Render deploy failure (`renderlog.txt` provided by
 the user) — first real production build failure encountered.
@@ -211,6 +211,33 @@ works in real unrestricted environments (Codespaces screenshot,
 earlier). With the stub in place, ran the exact remaining build chain
 (`shared → api → web`) and confirmed it completes cleanly end to end.
 Stub deleted before packaging — confirmed not shipped.
+
+### Package 10 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Triggered by: user confirmed Netlify frontend is live (custom domain
+`cyvoriq.in` correctly resolving to it, confirmed via direct fetch —
+title matches), reported the free Render Postgres limitation, and asked
+to switch to Neon and keep building rather than stop to debug the
+remaining "Failed to fetch"/broken-links issues (explicitly deferred by
+the user to "later stage").
+
+| Added on top of Package 9 | Detail |
+|---|---|
+| Deployment guide updated | Neon (permanent free Postgres, no card, standard connection string — zero code changes needed) replaces the paid-Render-Postgres recommendation. Render's API can also stay on free tier. Updated honest cost: $0/month is genuinely viable now, not just "sustainable costs money." |
+| Logo enlarged | 52px → 72px nav height, per direct feedback that it was too small |
+| **Corporate module** (module 4) | `Organization` model, compliance status flag (mirrors Seller's KYC pattern), self-service + admin endpoints, `CorporatePanel.tsx`. Fourth module reusing `requireAuth`/`requireRole`/`DomainError` with zero new plumbing. Department/Project/Batch concepts deliberately deferred — documented in README as not making sense before Device exists. |
+| Verified | `packages/shared` and `apps/web` typecheck clean; `apps/api` shows exactly the expected 7 "module not found" errors (one per file importing the not-yet-generated Prisma client, all at correct relative paths) — same known, explained pattern as every module so far, nothing new or unexplained. |
+
+**Known open items, explicitly deferred by user request, not forgotten:**
+- `Could not reach API: Failed to fetch` on the live Netlify site — very
+  likely `CORS_ORIGIN` on Render not yet updated to the real Netlify/
+  custom-domain URL (Part C of the deployment guide), possibly compounded
+  by the Render build fix + Neon switch not yet being live yet either.
+- "A few links not working" — reported without specifics; needs the
+  user to identify which ones once we're back to debugging rather than
+  building.
 
 ---
 

@@ -14,12 +14,25 @@ ports to mix up, no "did I run both commands" question. It's just there.
 | Layer | Platform | Why |
 |---|---|---|
 | Frontend | **Netlify** | Its free tier explicitly allows commercial use. Vercel's free tier explicitly **prohibits** commercial use — and CYVRA BidX is a commercial marketplace, not a hobby project, so that's not a style preference, it rules Vercel out unless paying from day one. |
-| API + Database | **Render, paid Starter tier** | Render has a free tier, but its free Postgres database **expires and gets deleted after about 30 days** — fine for a demo, not for something meant to be "sustainable." The paid Starter tier keeps both the API and database always-on with a real, permanent database. |
+| API | **Render, free tier is fine** | Render's free web service tier (750 hrs/month, cold starts after 15 min idle) is genuinely workable for V1 — the free-tier problem is specifically the *database*, not the API service. |
+| Database | **Neon, free tier** | Neon's free Postgres is a **permanent** tier, not a trial — no credit card, doesn't expire, unlike Render's free Postgres which is deleted after ~30 days. Standard Postgres connection string, so it drops straight into what's already built (`@prisma/adapter-pg` + `pg`) with zero code changes. |
 
-**Honest cost:** roughly **$14/month** (Render: ~$7 for the API service +
-~$7 for Postgres) + **$0/month** (Netlify free tier, commercial use
-allowed). "Sustainable" and "free" aren't both fully true here — this is
-the real number, not a rounded-down one.
+**Updated honest cost: $0/month is genuinely viable now**, not just "sustainable costs money" as I said before — that was correct for Render-only, but Neon changes the calculation. Real trade-offs of staying fully free: both Render's API and Neon's database "cold start" after idling (a few hundred ms to low seconds on the first request after a quiet period), and Neon caps at 0.5GB storage / 100 compute-hours per month — generous for V1's actual traffic, but a real ceiling worth knowing about.
+
+### Using Neon instead of Render's database
+
+1. Sign up at [neon.tech](https://neon.tech) (no credit card needed).
+2. Create a project. Neon gives you a connection string immediately —
+   use the **pooled** connection string (the one with `-pooler` in the
+   hostname), not the direct one. Render's free web service restarts
+   periodically, and the pooled connection (via PgBouncer) handles
+   reconnection more gracefully than a direct connection would.
+3. In Render, set `DATABASE_URL` to that pooled connection string
+   instead of using Render's own PostgreSQL. Skip creating a Render
+   database entirely.
+4. Everything else in this guide (migration, verification) is identical
+   — Neon speaks standard Postgres wire protocol, so nothing downstream
+   needs to know or care that the database isn't Render's own.
 
 ---
 
@@ -52,13 +65,16 @@ easiest — it'll also make connecting your repo a one-click step).
 
 ### A3. Create the database and set environment variables
 
-1. Separately: **New → PostgreSQL**, give it a name, create it. Render
-   shows you an **Internal Connection String** once it's ready — copy it.
+1. Get a database — **use Neon's free tier** (see "Using Neon instead
+   of Render's database" above) and copy its **pooled** connection
+   string. If you'd rather pay for Render's own Postgres instead, that
+   still works too: **New → PostgreSQL**, create it, copy the **Internal
+   Connection String** it shows you.
 2. Back on your web service (Environment tab), add:
 
    | Key | Value |
    |---|---|
-   | `DATABASE_URL` | the Postgres internal connection string from step 1 |
+   | `DATABASE_URL` | your Neon pooled connection string (or Render Postgres's, if you went that route) from step 1 |
    | `NODE_ENV` | `production` |
    | `PORT` | `4000` |
    | `JWT_ACCESS_SECRET` | any long random string — generate one at [random.org/strings](https://www.random.org/strings/) or with `openssl rand -base64 48` if you have a terminal handy |

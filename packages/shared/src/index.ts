@@ -73,3 +73,21 @@ export interface BuyerProfile {
   postalCode: string | null;
   country: string | null;
 }
+
+// ---- Corporate (module 4) ----
+
+export type ComplianceStatus = "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJECTED";
+
+export interface OrganizationProfile {
+  id: string;
+  userId: string;
+  legalName: string;
+  gstNumber: string | null;
+  panNumber: string | null;
+  addressLine: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+  complianceStatus: ComplianceStatus;
+}
