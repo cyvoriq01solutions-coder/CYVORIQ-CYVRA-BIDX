@@ -17,11 +17,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // Prisma 7 uses THIS url specifically for CLI operations (generate,
-    // migrate) - not the app's runtime connection. With a pooled provider
-    // (Neon, Supabase), this needs to be the DIRECT/unpooled connection
-    // string, not the pooled one apps/api/src/db.ts uses at runtime.
-    // See DIRECT_URL vs DATABASE_URL in .env.example.
-    url: env("DIRECT_URL"),
+    url: env("DATABASE_URL"),
   },
 });
