@@ -22,21 +22,14 @@ ports to mix up, no "did I run both commands" question. It's just there.
 ### Using Neon instead of Render's database
 
 1. Sign up at [neon.tech](https://neon.tech) (no credit card needed).
-2. Create a project. Neon's dashboard shows you **two** connection
-   strings — copy both:
-   - **Pooled** (hostname includes `-pooler`) — for the app's runtime
-     queries.
-   - **Direct** (no `-pooler` in the hostname, sometimes labeled
-     "Direct connection" or `DIRECT_URL`) — for running migrations.
-     Prisma 7 specifically requires this for CLI operations; running
-     migrations through the pooled connection can fail or behave
-     unexpectedly (this is Neon's own guidance, not a CYVRA-specific
-     quirk).
-3. In Render, set **both** environment variables:
-   - `DATABASE_URL` → the pooled connection string
-   - `DIRECT_URL` → the direct (unpooled) connection string
-
-   Skip creating a Render database entirely — Neon replaces it.
+2. Create a project. Neon gives you a connection string immediately —
+   use the **pooled** connection string (the one with `-pooler` in the
+   hostname), not the direct one. Render's free web service restarts
+   periodically, and the pooled connection (via PgBouncer) handles
+   reconnection more gracefully than a direct connection would.
+3. In Render, set `DATABASE_URL` to that pooled connection string
+   instead of using Render's own PostgreSQL. Skip creating a Render
+   database entirely.
 4. Everything else in this guide (migration, verification) is identical
    — Neon speaks standard Postgres wire protocol, so nothing downstream
    needs to know or care that the database isn't Render's own.
@@ -81,8 +74,7 @@ easiest — it'll also make connecting your repo a one-click step).
 
    | Key | Value |
    |---|---|
-   | `DATABASE_URL` | your Neon **pooled** connection string (or Render Postgres's, if you went that route) from step 1 |
-   | `DIRECT_URL` | your Neon **direct/unpooled** connection string — required for migrations to work correctly (see "Using Neon" above). If using Render's own Postgres instead of Neon, this can be the same value as `DATABASE_URL`. |
+   | `DATABASE_URL` | your Neon pooled connection string (or Render Postgres's, if you went that route) from step 1 |
    | `NODE_ENV` | `production` |
    | `PORT` | `4000` |
    | `JWT_ACCESS_SECRET` | any long random string — generate one at [random.org/strings](https://www.random.org/strings/) or with `openssl rand -base64 48` if you have a terminal handy |

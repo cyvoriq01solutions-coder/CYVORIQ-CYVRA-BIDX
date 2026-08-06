@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Fixed a real Prisma 7 `directUrl`/migrations gap (Neon pooled vs. direct connection) found by checking the user's forwarded connection snippet against current docs. Moving to Auction & Marketplace (module 6) next.
+**Last updated:** Device module built (module 5, no AI) — 5/9 backend modules done. Neon `directUrl`/pooled-vs-unpooled question from the user still pending research, queued next.
 
 ---
 
@@ -239,9 +239,9 @@ the user to "later stage").
   user to identify which ones once we're back to debugging rather than
   building.
 
-### Package 11
+### Package 11 — current (this session's output)
 
-**Status: superseded by Package 12.**
+**Status: current source of truth. Use this one.**
 
 Triggered by: explicit instruction to move fast through all remaining
 backend modules.
@@ -261,34 +261,6 @@ push: Auction (WebSockets, real concurrency) and Finance (money, escrow)
 are not the same shape of work as the four profile-pattern modules just
 completed, and will get flagged plainly if they need more than one fast
 pass.
-
-### Package 12 — current (this session's output)
-
-**Status: current source of truth. Use this one.**
-
-Triggered by the user forwarding a Neon-provided Prisma connection
-snippet and asking whether it was relevant to us.
-
-**Real, substantive gap found, not a false alarm:** Prisma 7 removed
-`directUrl` from `prisma.config.ts`'s datasource entirely — confirmed
-from Prisma's own docs. Instead, whatever `url` is set in
-`prisma.config.ts` is specifically what the **CLI uses for migrations**;
-the app's runtime connection (in `db.ts`, via the driver adapter) is
-separate. Package 9-11's deployment guidance had both migrations and
-runtime traffic sharing one pooled `DATABASE_URL` — Neon's own docs
-explicitly warn against running migrations through a pooled connection.
-
-| Fix | Detail |
-|---|---|
-| `.env.example` | Added `DIRECT_URL` alongside `DATABASE_URL`, with comments explaining which is used where. Identical value for local Postgres (no pooler involved); different values for Neon/Supabase-style providers. |
-| `apps/api/prisma.config.ts` | Now reads `DIRECT_URL` (not `DATABASE_URL`) for its datasource — matches what Prisma 7 actually uses it for (CLI/migrations). |
-| `apps/api/src/db.ts` | Unchanged — still uses `DATABASE_URL` (pooled) for runtime queries, which was already correct. |
-| `CYVRA-BidX-Deployment-Guide.md` | Updated to have you copy **both** connection strings from Neon's dashboard into Render, not just one. |
-
-**Action needed if you already have a `.env` file (local or Codespaces)
-from before this package:** add the `DIRECT_URL` line manually, or
-re-copy from the updated `.env.example` — an existing `.env` won't pick
-this up automatically.
 
 ---
 
