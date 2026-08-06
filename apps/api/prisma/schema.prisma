@@ -40,6 +40,22 @@ enum ComplianceStatus {
   REJECTED
 }
 
+enum DeviceCategory {
+  LAPTOP
+  DESKTOP
+  MOBILE
+  TABLET
+  SERVER
+  NETWORKING
+  PERIPHERAL
+}
+
+enum DeviceStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
@@ -57,6 +73,7 @@ model User {
   seller        Seller?
   buyer         Buyer?
   organization  Organization?
+  devices       Device[]
 
   @@map("users")
 }
@@ -147,4 +164,40 @@ model Organization {
   updatedAt        DateTime          @updatedAt
 
   @@map("organizations")
+}
+
+// Device is the first module with one-to-many ownership (a user can own
+// many devices, unlike Seller/Buyer/Organization which are 1:1 with User).
+// No AI assessment yet - deliberately deferred per the frozen plan until
+// after V1 is hosted. DeviceImage stores URLs, not actual file uploads -
+// real object storage (Cloudflare R2, per the original stack decision)
+// isn't wired up yet; for now the API accepts pre-hosted image URLs.
+model Device {
+  id             String         @id @default(uuid())
+  ownerId        String
+  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category       DeviceCategory
+  manufacturer   String
+  model          String
+  serialNumber   String?
+  conditionNotes String?
+  status         DeviceStatus   @default(DRAFT)
+  images         DeviceImage[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([ownerId])
+  @@map("devices")
+}
+
+model DeviceImage {
+  id        String   @id @default(uuid())
+  deviceId  String
+  device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  url       String
+  label     String?
+  createdAt DateTime @default(now())
+
+  @@index([deviceId])
+  @@map("device_images")
 }

@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { AuthPanel } from "../AuthPanel.js";
 import { BuyerPanel } from "../BuyerPanel.js";
 import { CorporatePanel } from "../CorporatePanel.js";
+import { DevicePanel } from "../DevicePanel.js";
 import { SellerPanel } from "../SellerPanel.js";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
@@ -53,6 +54,7 @@ export function ConsolePage() {
       <SellerPanel accessToken={session?.accessToken ?? null} />
       <BuyerPanel accessToken={session?.accessToken ?? null} />
       <CorporatePanel accessToken={session?.accessToken ?? null} />
+      <DevicePanel accessToken={session?.accessToken ?? null} />
     </main>
   );
 }

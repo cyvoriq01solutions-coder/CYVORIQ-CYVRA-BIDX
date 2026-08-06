@@ -128,6 +128,31 @@ curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
 - Fourth module in a row reusing `requireAuth`/`requireRole`/`DomainError`
   with zero new plumbing.
 
+## Device module (module 5 — built, no AI yet)
+
+`POST /api/v1/devices` · `GET /api/v1/devices` · `GET /api/v1/devices/:id` ·
+`PATCH /api/v1/devices/:id` · `POST /api/v1/devices/:id/activate` ·
+`POST /api/v1/devices/:id/images` · `GET /api/v1/devices/:id/images` ·
+`DELETE /api/v1/devices/:id/images/:imageId`
+
+- **First module with one-to-many ownership** — a user can own many
+  devices, unlike Seller/Buyer/Organization which are strictly 1:1 with
+  `User`. Ownership is checked per-record (`device.ownerId === req.user.sub`),
+  not looked up once per user like the earlier modules.
+- Simple lifecycle: `DRAFT` (editable) → `ACTIVE` (locked, via
+  `/activate`) → `ARCHIVED` (reserved for later, no endpoint yet).
+  Auction/AI-driven states from the architecture reference
+  (`AI Scan Pending`, `Auction Live`, etc.) are deliberately not modeled
+  yet — they belong to modules that don't exist.
+- **No AI assessment** — deferred per the frozen plan until after V1 is
+  hosted. This module is registration/catalog only.
+- **Images are URLs, not file uploads** — real object storage
+  (Cloudflare R2, per the original stack decision) isn't wired up yet.
+  The API accepts a pre-hosted image URL directly; a real upload flow is
+  a known, undone piece.
+- Requires role `SELLER` or `CORPORATE`, same middleware reused a fifth
+  time with zero new plumbing.
+
 ## Public landing page (separate track, not a backend module)
 
 `apps/web/src/pages/LandingPage.tsx` — the public-facing marketing page,

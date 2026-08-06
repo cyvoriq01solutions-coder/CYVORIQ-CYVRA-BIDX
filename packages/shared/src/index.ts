@@ -91,3 +91,35 @@ export interface OrganizationProfile {
   country: string | null;
   complianceStatus: ComplianceStatus;
 }
+
+// ---- Device (module 5, no AI yet) ----
+
+export type DeviceCategory =
+  | "LAPTOP"
+  | "DESKTOP"
+  | "MOBILE"
+  | "TABLET"
+  | "SERVER"
+  | "NETWORKING"
+  | "PERIPHERAL";
+
+export type DeviceStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+
+export interface DeviceImage {
+  id: string;
+  deviceId: string;
+  url: string;
+  label: string | null;
+}
+
+export interface Device {
+  id: string;
+  ownerId: string;
+  category: DeviceCategory;
+  manufacturer: string;
+  model: string;
+  serialNumber: string | null;
+  conditionNotes: string | null;
+  status: DeviceStatus;
+  images?: DeviceImage[];
+}

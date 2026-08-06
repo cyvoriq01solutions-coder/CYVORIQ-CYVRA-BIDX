@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Corporate module built (module 4) + Neon database recommendation added to deployment guide + logo enlarged. API-connection and broken-link issues on the live Netlify site are known and explicitly deferred per user request, not resolved yet.
+**Last updated:** Device module built (module 5, no AI) — 5/9 backend modules done. Neon `directUrl`/pooled-vs-unpooled question from the user still pending research, queued next.
 
 ---
 
@@ -212,9 +212,9 @@ earlier). With the stub in place, ran the exact remaining build chain
 (`shared → api → web`) and confirmed it completes cleanly end to end.
 Stub deleted before packaging — confirmed not shipped.
 
-### Package 10 — current (this session's output)
+### Package 10
 
-**Status: current source of truth. Use this one.**
+**Status: superseded by Package 11.**
 
 Triggered by: user confirmed Netlify frontend is live (custom domain
 `cyvoriq.in` correctly resolving to it, confirmed via direct fetch —
@@ -238,6 +238,29 @@ the user to "later stage").
 - "A few links not working" — reported without specifics; needs the
   user to identify which ones once we're back to debugging rather than
   building.
+
+### Package 11 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+Triggered by: explicit instruction to move fast through all remaining
+backend modules.
+
+| Added on top of Package 10 | Detail |
+|---|---|
+| **Device module** (module 5, no AI) | `Device` + `DeviceImage` models. **First one-to-many ownership pattern** — a user can own many devices, unlike every prior module's strict 1:1 with `User`. Ownership checked per-record via a `requireOwnedDevice` helper, not looked up once per user. |
+| Lifecycle | `DRAFT` (editable) → `ACTIVE` (locked via `/activate`) → `ARCHIVED` (reserved, no endpoint yet). Auction/AI-driven states from the architecture reference not modeled — those belong to modules that don't exist yet. |
+| Images | URLs only, not real file uploads — object storage (Cloudflare R2, original stack decision) still isn't wired up. Documented as a known gap, not silently glossed over. |
+| `DevicePanel.tsx` | List/create/activate/add-image test UI |
+| Verified | `packages/shared` and `apps/web` typecheck clean; `apps/api` shows exactly 8 "module not found" errors now (one more than before — `device.service.ts` — at the correct expected relative path), same known pattern, nothing new or unexplained |
+
+**Backend module count: 5 of 9 done (56%).** Remaining: Auction &
+Marketplace, Finance & Escrow, Logistics, Admin/Notification/Audit.
+Flagged again per the calibration note given at the start of this
+push: Auction (WebSockets, real concurrency) and Finance (money, escrow)
+are not the same shape of work as the four profile-pattern modules just
+completed, and will get flagged plainly if they need more than one fast
+pass.
 
 ---
 
