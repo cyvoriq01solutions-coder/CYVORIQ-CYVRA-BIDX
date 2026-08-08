@@ -2,10 +2,21 @@
   command = "npm install && npm run build --workspace=apps/web"
   publish = "apps/web/dist"
 
-# Without this, refreshing on /console (or any route besides /) would 404 -
-# Netlify serves static files by default and doesn't know these paths are
-# handled client-side by React Router.
+# Production = main. PR previews use the same build settings.
+[build.environment]
+  NODE_VERSION = "20"
+
+# SPA fallback: React Router paths must not 404 on refresh.
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Basic security headers for www.cyvoriq.in
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
