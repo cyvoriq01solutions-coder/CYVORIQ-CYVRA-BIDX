@@ -1,0 +1,8 @@
+node_modules/
+.env
+.netlify/
+dist/
+*.tsbuildinfo
+
+# Prisma client is generated during install (npm run db:generate)
+apps/api/src/generated/

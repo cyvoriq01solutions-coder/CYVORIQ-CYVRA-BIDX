@@ -1,6 +1,4 @@
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import { config as loadEnv } from "dotenv";
+import "./load-env.js";
 import cors from "cors";
 import express from "express";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -11,13 +9,6 @@ import { corporateRouter } from "./modules/corporate/corporate.routes.js";
 import { deviceRouter } from "./modules/device/device.routes.js";
 import { sellerRouter } from "./modules/seller/seller.routes.js";
 import { healthRouter } from "./routes/health.js";
-
-// This file lives at apps/api/src/index.ts. Three directories up is the
-// monorepo root, where the single .env file lives. Resolved explicitly
-// rather than via bare `dotenv/config`, since that defaults to CWD, which
-// is apps/api (not the repo root) when run through an npm workspace script.
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: path.resolve(__dirname, "../../../.env") });
 
 const app = express();
 
