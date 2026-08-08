@@ -33,7 +33,7 @@ export function ConsolePage() {
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", padding: "2rem", maxWidth: 480 }}>
       <p style={{ marginBottom: "0.25rem" }}>
-        <Link to="/">&larr; Back to cyvra.co.in</Link>
+        <Link to="/">&larr; Back to cyvoriq.in</Link>
       </p>
       <h1>CYVRA BidX — test console</h1>
       <p style={{ color: "#666" }}>
