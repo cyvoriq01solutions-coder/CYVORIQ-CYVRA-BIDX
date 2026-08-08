@@ -56,6 +56,12 @@ enum DeviceStatus {
   ARCHIVED
 }
 
+enum AuctionStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
@@ -74,6 +80,8 @@ model User {
   buyer         Buyer?
   organization  Organization?
   devices       Device[]
+  auctionsAsSeller Auction[]
+  bids          Bid[]
 
   @@map("users")
 }
@@ -183,6 +191,7 @@ model Device {
   conditionNotes String?
   status         DeviceStatus   @default(DRAFT)
   images         DeviceImage[]
+  auction        Auction?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
@@ -200,4 +209,55 @@ model DeviceImage {
 
   @@index([deviceId])
   @@map("device_images")
+}
+
+// Auction is where the real correctness challenge lives: concurrent bids
+// on the same auction must be serialized so two near-simultaneous bids
+// can never both be accepted as "the highest." Handled in
+// auction.service.ts via a raw `SELECT ... FOR UPDATE` transaction lock
+// on this row - Prisma has no first-class row-locking API, so raw SQL is
+// used deliberately, in exactly this one place.
+//
+// currentHighestBid/currentHighestBidderId are denormalized for fast
+// reads and to give bid placement a single row to lock. winningBidId is
+// set once, at close time, and never changes after - the permanent
+// record of the outcome.
+//
+// No WebSockets/real-time push yet (deferred, documented in README) -
+// clients poll GET /auctions/:id. No background job auto-closes an
+// auction at endTime either - closing is an explicit action for now.
+model Auction {
+  id                     String        @id @default(uuid())
+  deviceId               String        @unique
+  device                 Device        @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  sellerId               String
+  seller                 User          @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  reservePrice           Decimal       @db.Decimal(12, 2)
+  bidIncrement           Decimal       @db.Decimal(12, 2) @default(100)
+  startTime              DateTime
+  endTime                DateTime
+  status                 AuctionStatus @default(DRAFT)
+  currentHighestBid      Decimal?      @db.Decimal(12, 2)
+  currentHighestBidderId String?
+  winningBidId           String?       @unique
+  winningBid             Bid?          @relation("AuctionWinningBid", fields: [winningBidId], references: [id])
+  bids                   Bid[]         @relation("AuctionBids")
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@map("auctions")
+}
+
+model Bid {
+  id         String   @id @default(uuid())
+  auctionId  String
+  auction    Auction  @relation("AuctionBids", fields: [auctionId], references: [id], onDelete: Cascade)
+  bidderId   String
+  bidder     User     @relation(fields: [bidderId], references: [id], onDelete: Cascade)
+  amount     Decimal  @db.Decimal(12, 2)
+  createdAt  DateTime @default(now())
+  wonAuction Auction? @relation("AuctionWinningBid")
+
+  @@index([auctionId])
+  @@map("bids")
 }

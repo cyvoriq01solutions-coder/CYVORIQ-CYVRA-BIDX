@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { AuthResult, HealthStatus } from "@cyvra/shared";
 import { Link } from "react-router-dom";
 import { AuthPanel } from "../AuthPanel.js";
+import { AuctionPanel } from "../AuctionPanel.js";
 import { BuyerPanel } from "../BuyerPanel.js";
 import { CorporatePanel } from "../CorporatePanel.js";
 import { DevicePanel } from "../DevicePanel.js";
@@ -55,6 +56,7 @@ export function ConsolePage() {
       <BuyerPanel accessToken={session?.accessToken ?? null} />
       <CorporatePanel accessToken={session?.accessToken ?? null} />
       <DevicePanel accessToken={session?.accessToken ?? null} />
+      <AuctionPanel accessToken={session?.accessToken ?? null} />
     </main>
   );
 }

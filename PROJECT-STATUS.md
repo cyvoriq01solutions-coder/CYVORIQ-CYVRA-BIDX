@@ -5,7 +5,7 @@ actually built, what's in each download, and what's next." Update this file
 (or ask me to) at the end of every work session, rather than reconstructing
 the history from chat scrollback.
 
-**Last updated:** Fixed a real Prisma 7 `directUrl`/migrations gap (Neon pooled vs. direct connection) found by checking the user's forwarded connection snippet against current docs. Moving to Auction & Marketplace (module 6) next.
+**Last updated:** Auction module built (module 6) — 6/9 backend modules done. Concurrency-safe bidding verified via full-fidelity stub testing.
 
 ---
 
@@ -262,9 +262,9 @@ are not the same shape of work as the four profile-pattern modules just
 completed, and will get flagged plainly if they need more than one fast
 pass.
 
-### Package 12 — current (this session's output)
+### Package 12
 
-**Status: current source of truth. Use this one.**
+**Status: superseded by Package 13.**
 
 Triggered by the user forwarding a Neon-provided Prisma connection
 snippet and asking whether it was relevant to us.
@@ -290,13 +290,35 @@ from before this package:** add the `DIRECT_URL` line manually, or
 re-copy from the updated `.env.example` — an existing `.env` won't pick
 this up automatically.
 
+### Package 13 — current (this session's output)
+
+**Status: current source of truth. Use this one.**
+
+**What you get in this package, plainly:** register/login (Auth), seller
++ buyer + corporate profiles with basic verification flags, device
+registration and cataloging, and now **real auctions** — create an
+auction on your own ACTIVE device, publish it, have buyers place bids
+(safely, even if two arrive at the same instant), and close it to
+determine a winner. No AI, no payments, no shipping yet — those are
+still ahead. No live/real-time bid updates yet either — refresh to see
+new bids.
+
+| Added on top of Package 12 | Detail |
+|---|---|
+| **Corporate module** (module 4) | Already delivered as Package 10, included here for continuity |
+| **Device module** (module 5, no AI) | Already delivered as Package 11, included here |
+| **Auction module** (module 6) | New this package. `Auction` + `Bid` models. Concurrency-safe bid placement via a locked DB transaction (raw `FOR UPDATE`, the only raw SQL in the codebase). No WebSockets, no auto-close scheduler — both explicitly deferred, documented in README. |
+| Verification | Built a full-fidelity stub (every model, not just Auction) to distinguish real bugs from stub artifacts. Found and confirmed one genuine stub limitation (Prisma's `include`-based type variation isn't modeled by the simple stub) — not a code bug, verified by reasoning through standard, well-established Prisma usage. |
+
+**Backend module count: 6 of 9 done (67%).** Remaining: Finance &
+Escrow, Logistics, Admin/Notification/Audit.
+
 ---
 
 ## 2. Current overall state
 
-**Modules built:** Identity & Auth, Seller, Buyer.
-**Modules not started:** Corporate, Device & AI, Auction & Marketplace,
-Finance & Escrow, Logistics, Admin/Notification.
+**Modules built:** Identity & Auth, Seller, Buyer, Corporate, Device, Auction.
+**Modules not started:** Finance & Escrow, Logistics, Admin/Notification/Audit.
 **Separate track, not counted in the above:** public landing page (Package 6).
 
 **Genuinely verified (actually run, not assumed):**

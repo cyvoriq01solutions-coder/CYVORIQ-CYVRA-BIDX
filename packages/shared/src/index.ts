@@ -123,3 +123,29 @@ export interface Device {
   status: DeviceStatus;
   images?: DeviceImage[];
 }
+
+// ---- Auction (module 6) ----
+
+export type AuctionStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+
+export interface Auction {
+  id: string;
+  deviceId: string;
+  sellerId: string;
+  reservePrice: string;
+  bidIncrement: string;
+  startTime: string;
+  endTime: string;
+  status: AuctionStatus;
+  currentHighestBid: string | null;
+  currentHighestBidderId: string | null;
+  winningBidId: string | null;
+}
+
+export interface Bid {
+  id: string;
+  auctionId: string;
+  bidderId: string;
+  amount: string;
+  createdAt: string;
+}

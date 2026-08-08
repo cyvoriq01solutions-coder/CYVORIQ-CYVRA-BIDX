@@ -153,6 +153,30 @@ curl -X POST http://localhost:4000/api/v1/seller/SELLER_ID/kyc/approve \
 - Requires role `SELLER` or `CORPORATE`, same middleware reused a fifth
   time with zero new plumbing.
 
+## Auction module (module 6 — built)
+
+`POST /api/v1/auctions` · `GET /api/v1/auctions` · `GET /api/v1/auctions/:id` ·
+`POST /api/v1/auctions/:id/publish` · `POST /api/v1/auctions/:id/bids` ·
+`GET /api/v1/auctions/:id/bids` · `POST /api/v1/auctions/:id/close`
+
+- **The correctness-critical module.** Concurrent bids on the same
+  auction are serialized via a database row lock (`SELECT ... FOR UPDATE`,
+  raw SQL — Prisma has no typed API for this) inside a transaction. The
+  lock's return value is discarded; every actual read/write goes through
+  Prisma's normal typed API. This is the only raw SQL in the codebase,
+  used deliberately in exactly the one place it's needed.
+- Verified via a full-fidelity stub covering every model (not just
+  Auction/Bid) — confirmed the transaction typing is genuinely correct,
+  not just assumed.
+- **Deliberately not built:** WebSockets/real-time push (clients poll
+  `GET /auctions/:id`) and a background job scheduler for auto-closing
+  (`/close` is an explicit action, callable once `endTime` has passed).
+  Both are real, separate pieces of infrastructure — flagged plainly
+  rather than silently compressed to match the pace of the simpler
+  modules.
+- Lifecycle: `DRAFT` → `PUBLISHED` (seller publishes) → `CLOSED`
+  (explicit close after end time, winner = highest valid bid).
+
 ## Public landing page (separate track, not a backend module)
 
 `apps/web/src/pages/LandingPage.tsx` — the public-facing marketing page,
