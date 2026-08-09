@@ -1,7 +1,4 @@
-// CYVRA BidX - Prisma schema
-// Module: Identity & Auth (first real domain module).
-// Every other domain (Seller, Buyer, Corporate, Device, Auction, Finance,
-// Logistics) references User by id rather than owning identity itself.
+// CYVRA BidX - Prisma schema (Phase 1 Home User freeze — see HOME-USER-PHASE1.md)
 
 generator client {
   provider = "prisma-client"
@@ -13,10 +10,12 @@ datasource db {
 }
 
 enum UserRole {
+  INDIVIDUAL
   BUYER
   SELLER
   CORPORATE
   ADMIN
+  ACCOUNTS
 }
 
 enum UserStatus {
@@ -52,8 +51,29 @@ enum DeviceCategory {
 
 enum DeviceStatus {
   DRAFT
+  MEDIA_PENDING
+  AWAITING_VERIFICATION
+  REWORK
+  VERIFIED
+  AUTHORIZED
   ACTIVE
   ARCHIVED
+  LIVE
+  SOLD
+}
+
+enum DeviceGrade {
+  A_PLUS
+  A
+  B
+  C
+  SCRAP
+}
+
+enum EvidenceType {
+  AUDIT_PDF
+  IMAGE
+  VIDEO
 }
 
 enum AuctionStatus {
@@ -62,16 +82,25 @@ enum AuctionStatus {
   CLOSED
 }
 
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+}
+
+enum WalletTxnType {
+  CREDIT
+  DEBIT
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
   phone        String?    @unique
   passwordHash String
   role         UserRole
-  // Defaults to ACTIVE because email/phone verification isn't built yet in
-  // this module - PENDING exists for that future flow but nothing currently
-  // moves a user out of it, which would make PENDING-by-default a dead end.
   status       UserStatus @default(ACTIVE)
+  otpStubCode  String?
+  otpVerified  Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
@@ -82,13 +111,12 @@ model User {
   devices       Device[]
   auctionsAsSeller Auction[]
   bids          Bid[]
+  wallet        Wallet?
+  reviewedDevices Device[] @relation("DeviceReviewedBy")
 
   @@map("users")
 }
 
-// Refresh tokens are stored hashed (never plaintext) and are individually
-// revocable, so logout / compromise response doesn't require invalidating
-// every session for a user.
 model RefreshToken {
   id        String    @id @default(uuid())
   userId    String
@@ -102,34 +130,29 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-// Seller is a separate aggregate from User, referenced by userId, not a
-// bag of extra fields on User - matches the Identity vs Seller domain
-// boundary from the architecture reference. Buyer, Corporate, Device, etc.
-// will follow the same pattern: their own table, User referenced by id.
 model Seller {
   id           String    @id @default(uuid())
   userId       String    @unique
   user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   displayName  String
   businessName String?
+  panNumber    String?
+  aadhaarLast4 String?
+  bankAccount  String?
+  bankIfsc     String?
   addressLine  String?
   city         String?
   state        String?
   postalCode   String?
   country      String?
   kycStatus    KycStatus @default(NOT_SUBMITTED)
+  kycNotes     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
   @@map("sellers")
 }
 
-// Buyer is deliberately simpler than Seller: no KYC state machine in this
-// MVP. Business-buyer fields (businessName, gstNumber) exist for the
-// "Registered Business" persona from the business docs but aren't gated
-// behind any verification yet - that's a real gap, not a finished flow,
-// same as Seller's KYC being just a status flag rather than real
-// verification.
 model Buyer {
   id           String   @id @default(uuid())
   userId       String   @unique
@@ -148,17 +171,10 @@ model Buyer {
   @@map("buyers")
 }
 
-// Organization is Corporate's aggregate - mirrors Seller's KYC pattern
-// (compliance status as a flag, not real verification yet) since the
-// business docs emphasize GST/PAN verification for corporate accounts
-// even more than individual seller KYC. Department/DisposalProject/
-// AssetBatch concepts from the architecture reference are deliberately
-// deferred - they don't make sense before the Device domain exists to
-// disposal assets into.
 model Organization {
-  id               String            @id @default(uuid())
-  userId           String            @unique
-  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id               String           @id @default(uuid())
+  userId           String           @unique
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   legalName        String
   gstNumber        String?
   panNumber        String?
@@ -167,35 +183,42 @@ model Organization {
   state            String?
   postalCode       String?
   country          String?
-  complianceStatus ComplianceStatus  @default(NOT_SUBMITTED)
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  complianceStatus ComplianceStatus @default(NOT_SUBMITTED)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
   @@map("organizations")
 }
 
-// Device is the first module with one-to-many ownership (a user can own
-// many devices, unlike Seller/Buyer/Organization which are 1:1 with User).
-// No AI assessment yet - deliberately deferred per the frozen plan until
-// after V1 is hosted. DeviceImage stores URLs, not actual file uploads -
-// real object storage (Cloudflare R2, per the original stack decision)
-// isn't wired up yet; for now the API accepts pre-hosted image URLs.
 model Device {
-  id             String         @id @default(uuid())
-  ownerId        String
-  owner          User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  category       DeviceCategory
-  manufacturer   String
-  model          String
-  serialNumber   String?
-  conditionNotes String?
-  status         DeviceStatus   @default(DRAFT)
-  images         DeviceImage[]
-  auction        Auction?
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id                   String         @id @default(uuid())
+  ownerId              String
+  owner                User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category             DeviceCategory
+  manufacturer         String
+  model                String
+  serialNumber         String?
+  conditionNotes       String?
+  accessories          String?
+  status               DeviceStatus   @default(DRAFT)
+  grade                DeviceGrade?
+  priceRangeMin        Decimal?       @db.Decimal(12, 2)
+  priceRangeMax        Decimal?       @db.Decimal(12, 2)
+  priceRangeOverridden Boolean        @default(false)
+  adminNotes           String?
+  physicalRequired     Boolean        @default(false)
+  physicalCompleted    Boolean        @default(false)
+  reviewedById         String?
+  reviewedBy           User?          @relation("DeviceReviewedBy", fields: [reviewedById], references: [id])
+  reviewedAt           DateTime?
+  images               DeviceImage[]
+  evidence             DeviceEvidence[]
+  auction              Auction?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
 
   @@index([ownerId])
+  @@index([status])
   @@map("devices")
 }
 
@@ -211,21 +234,37 @@ model DeviceImage {
   @@map("device_images")
 }
 
-// Auction is where the real correctness challenge lives: concurrent bids
-// on the same auction must be serialized so two near-simultaneous bids
-// can never both be accepted as "the highest." Handled in
-// auction.service.ts via a raw `SELECT ... FOR UPDATE` transaction lock
-// on this row - Prisma has no first-class row-locking API, so raw SQL is
-// used deliberately, in exactly this one place.
-//
-// currentHighestBid/currentHighestBidderId are denormalized for fast
-// reads and to give bid placement a single row to lock. winningBidId is
-// set once, at close time, and never changes after - the permanent
-// record of the outcome.
-//
-// No WebSockets/real-time push yet (deferred, documented in README) -
-// clients poll GET /auctions/:id. No background job auto-closes an
-// auction at endTime either - closing is an explicit action for now.
+model DeviceEvidence {
+  id          String       @id @default(uuid())
+  deviceId    String
+  device      Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type        EvidenceType
+  fileName    String
+  contentType String
+  // Phase 1: store small PDFs/images as base64; videos prefer external URL in url field
+  dataBase64  String?
+  url         String?
+  label       String?
+  createdAt   DateTime     @default(now())
+
+  @@index([deviceId])
+  @@map("device_evidence")
+}
+
+model GradePriceRange {
+  id         String         @id @default(uuid())
+  category   DeviceCategory
+  grade      DeviceGrade
+  minPrice   Decimal        @db.Decimal(12, 2)
+  maxPrice   Decimal        @db.Decimal(12, 2)
+  currency   String         @default("INR")
+  updatedAt  DateTime       @updatedAt
+  createdAt  DateTime       @default(now())
+
+  @@unique([category, grade])
+  @@map("grade_price_ranges")
+}
+
 model Auction {
   id                     String        @id @default(uuid())
   deviceId               String        @unique
@@ -260,4 +299,34 @@ model Bid {
 
   @@index([auctionId])
   @@map("bids")
+}
+
+model Wallet {
+  id        String       @id @default(uuid())
+  userId    String       @unique
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance   Decimal      @default(0) @db.Decimal(14, 2)
+  currency  String       @default("INR")
+  status    WalletStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  txns      WalletTransaction[]
+
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id          String        @id @default(uuid())
+  walletId    String
+  wallet      Wallet        @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type        WalletTxnType
+  amount      Decimal       @db.Decimal(14, 2)
+  balanceAfter Decimal      @db.Decimal(14, 2)
+  reason      String
+  reference   String?
+  createdById String?
+  createdAt   DateTime      @default(now())
+
+  @@index([walletId])
+  @@map("wallet_transactions")
 }
