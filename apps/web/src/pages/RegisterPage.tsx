@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useAuth, portalPathFor } from "../auth/AuthContext.js";
+import { useAuth } from "../auth/AuthContext.js";
 import { ApiClientError } from "../lib/api.js";
 
 type AccountType = "individual" | "enterprise";
@@ -10,7 +10,7 @@ function roleForType(t: AccountType): "INDIVIDUAL" | "CORPORATE" {
 }
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, portalPathFor } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
 
@@ -28,7 +28,6 @@ export function RegisterPage() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [otpHint, setOtpHint] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -47,14 +46,17 @@ export function RegisterPage() {
     }
     setBusy(true);
     try {
-      const user = await register({
+      const result = await register({
         email: email.trim(),
         password,
         role: roleForType(accountType),
         phone: phone.trim() || undefined,
       });
-      setOtpHint("OTP stub active — use code 000000 on the next screen if prompted.");
-      navigate(portalPathFor(user.role), { replace: true });
+      if (result.user.role === "INDIVIDUAL" || result.user.role === "SELLER" || result.user.role === "BUYER") {
+        navigate("/app/verify-otp", { replace: true });
+      } else {
+        navigate(portalPathFor(result.user.role), { replace: true });
+      }
     } catch (err) {
       setError(
         err instanceof ApiClientError || err instanceof Error ? err.message : "Registration failed",
@@ -149,7 +151,6 @@ export function RegisterPage() {
             I accept the CYVORIQ terms and privacy policy.
           </label>
           {error && <p className="auth-form__error">{error}</p>}
-          {otpHint && <p className="portal-lead">{otpHint}</p>}
           <button className="portal__btn portal__btn--primary" type="submit" disabled={busy}>
             {busy ? "Creating account…" : "Create account"}
           </button>

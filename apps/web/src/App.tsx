@@ -13,10 +13,13 @@ import { LoginPage } from "./pages/LoginPage.js";
 import { RegisterPage } from "./pages/RegisterPage.js";
 import {
   HomeDashboard,
+  HomeDeviceDetailPage,
   HomeDevicesPage,
   HomeMarketplacePage,
   HomeProfilePage,
 } from "./pages/home/HomePages.js";
+import { HomeOtpPage } from "./pages/home/HomeOtpPage.js";
+import { HomeToolsPage } from "./pages/home/HomeToolsPage.js";
 import {
   CorporateAuctionsPage,
   CorporateAssetsPage,
@@ -28,6 +31,7 @@ import {
   AdminDashboard,
   AdminKycPage,
   AdminMarketplacePage,
+  AdminVerificationPage,
 } from "./pages/admin/AdminPages.js";
 import { AccountsDashboard } from "./pages/accounts/AccountsPages.js";
 
@@ -73,7 +77,10 @@ export function App() {
             }
           >
             <Route index element={<HomeDashboard />} />
+            <Route path="verify-otp" element={<HomeOtpPage />} />
+            <Route path="tools" element={<HomeToolsPage />} />
             <Route path="devices" element={<HomeDevicesPage />} />
+            <Route path="devices/:deviceId" element={<HomeDeviceDetailPage />} />
             <Route path="marketplace" element={<HomeMarketplacePage />} />
             <Route path="profile" element={<HomeProfilePage />} />
           </Route>
@@ -102,6 +109,7 @@ export function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="kyc" element={<AdminKycPage />} />
+            <Route path="verification" element={<AdminVerificationPage />} />
             <Route path="compliance" element={<AdminCompliancePage />} />
             <Route path="marketplace" element={<AdminMarketplacePage />} />
           </Route>

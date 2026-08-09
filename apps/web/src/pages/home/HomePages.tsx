@@ -1,15 +1,40 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import type { Auction, Device, SellerProfile, BuyerProfile } from "@cyvra/shared";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import type {
+  Auction,
+  Device,
+  DeviceEvidence,
+  SellerProfile,
+  BuyerProfile,
+} from "@cyvra/shared";
 import { useAuth } from "../../auth/AuthContext.js";
 import { apiFetch, ApiClientError } from "../../lib/api.js";
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error("Could not read file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatInr(value: string | null | undefined): string {
+  if (!value) return "—";
+  const n = Number(value);
+  if (Number.isNaN(n)) return value;
+  return `₹${n.toLocaleString("en-IN")}`;
+}
 
 export function HomeDashboard() {
   const { user } = useAuth();
   const [devices, setDevices] = useState<Device[]>([]);
   const [auctions, setAuctions] = useState<Auction[]>([]);
   const [seller, setSeller] = useState<SellerProfile | null>(null);
-  const [buyer, setBuyer] = useState<BuyerProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,13 +56,6 @@ export function HomeDashboard() {
             setSeller(null);
           }
         }
-        if (user?.role === "BUYER" || user?.role === "INDIVIDUAL") {
-          try {
-            setBuyer(await apiFetch<BuyerProfile>("/api/v1/buyer/me"));
-          } catch {
-            setBuyer(null);
-          }
-        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load dashboard");
@@ -49,25 +67,39 @@ export function HomeDashboard() {
     };
   }, [user?.role]);
 
+  const kycReady = seller?.kycStatus === "APPROVED";
   const live = auctions.filter((a) => a.status === "PUBLISHED");
+  const awaiting = devices.filter((d) => d.status === "AWAITING_VERIFICATION").length;
+  const authorized = devices.filter(
+    (d) => d.status === "AUTHORIZED" || d.status === "ACTIVE",
+  ).length;
 
   return (
     <div className="portal-page">
       <header className="portal-page__header">
         <div>
-          <p className="portal-kicker">Home user</p>
-          <h1>Welcome back{user?.email ? `, ${user.email.split("@")[0]}` : ""}</h1>
-          <p className="portal-lead">Your technology asset journey starts here.</p>
+          <p className="portal-kicker">Home · Individual</p>
+          <h1>Welcome{user?.email ? `, ${user.email.split("@")[0]}` : ""}</h1>
+          <p className="portal-lead">
+            Verify → grade → authorize → auction. Complete KYC before submitting a device.
+          </p>
         </div>
         <div className="portal-page__actions">
-          {user?.role === "SELLER" || user?.role === "INDIVIDUAL" ? (
-            <Link className="portal__btn portal__btn--primary" to="/app/devices">
-              Sell a device
+          {!user?.otpVerified && (
+            <Link className="portal__btn portal__btn--ghost" to="/app/verify-otp">
+              Complete OTP stub
             </Link>
-          ) : null}
-          {(user?.role === "BUYER" || user?.role === "INDIVIDUAL") && (
-            <Link className="portal__btn portal__btn--primary" to="/app/marketplace">
-              Explore marketplace
+          )}
+          <Link className="portal__btn portal__btn--ghost" to="/app/tools">
+            Tools hub
+          </Link>
+          {kycReady ? (
+            <Link className="portal__btn portal__btn--primary" to="/app/devices">
+              Add a device
+            </Link>
+          ) : (
+            <Link className="portal__btn portal__btn--primary" to="/app/profile">
+              Complete KYC
             </Link>
           )}
         </div>
@@ -75,24 +107,43 @@ export function HomeDashboard() {
 
       {error && <p className="portal-alert">{error}</p>}
 
-      <div className="portal-cards">
-        <div className="portal-card">
-          <h2>My assets</h2>
-          <p className="portal-stat">{devices.length}</p>
-          <p>Devices in your catalog</p>
-          <Link to="/app/devices">Manage devices →</Link>
-        </div>
-        <div className="portal-card">
-          <h2>Live auctions</h2>
-          <p className="portal-stat">{live.length}</p>
-          <p>Published marketplace lots</p>
-          <Link to="/app/marketplace">View marketplace →</Link>
-        </div>
-        <div className="portal-card">
-          <h2>Profile</h2>
-          <p className="portal-stat">{user?.role === "BUYER" ? (buyer ? "Ready" : "Setup") : seller ? "Ready" : "Setup"}</p>
-          <p>{user?.role === "BUYER" ? "Buyer profile" : "Seller KYC status"}</p>
+      {!kycReady && (
+        <div className="journey-banner">
+          <strong>KYC required</strong>
+          <span>
+            {seller
+              ? `Status: ${seller.kycStatus}. Admin must approve before verification submit.`
+              : "Create your seller profile and submit KYC to unlock the full journey."}
+          </span>
           <Link to="/app/profile">Open profile →</Link>
+        </div>
+      )}
+
+      <ol className="journey-steps">
+        <li className={user?.otpVerified ? "is-done" : ""}>OTP stub</li>
+        <li className={kycReady ? "is-done" : ""}>KYC approved</li>
+        <li className={devices.length > 0 ? "is-done" : ""}>Add device</li>
+        <li>Upload audit PDF + media</li>
+        <li className={awaiting > 0 || authorized > 0 ? "is-done" : ""}>Admin review</li>
+        <li className={authorized > 0 ? "is-done" : ""}>Authorize &amp; auction</li>
+      </ol>
+
+      <div className="portal-metrics">
+        <div>
+          <p className="portal-stat">{devices.length}</p>
+          <p>Devices</p>
+        </div>
+        <div>
+          <p className="portal-stat">{awaiting}</p>
+          <p>Awaiting review</p>
+        </div>
+        <div>
+          <p className="portal-stat">{authorized}</p>
+          <p>Authorized</p>
+        </div>
+        <div>
+          <p className="portal-stat">{live.length}</p>
+          <p>Live auctions</p>
         </div>
       </div>
     </div>
@@ -101,7 +152,9 @@ export function HomeDashboard() {
 
 export function HomeDevicesPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [devices, setDevices] = useState<Device[]>([]);
+  const [seller, setSeller] = useState<SellerProfile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [form, setForm] = useState({
     category: "LAPTOP",
@@ -109,6 +162,7 @@ export function HomeDevicesPage() {
     model: "",
     serialNumber: "",
     conditionNotes: "",
+    accessories: "",
   });
 
   async function refresh() {
@@ -117,16 +171,22 @@ export function HomeDevicesPage() {
 
   useEffect(() => {
     void refresh().catch((err) => setMessage(err instanceof Error ? err.message : "Load failed"));
-  }, []);
+    if (user?.role === "INDIVIDUAL" || user?.role === "SELLER") {
+      void apiFetch<SellerProfile>("/api/v1/seller/me")
+        .then(setSeller)
+        .catch(() => setSeller(null));
+    }
+  }, [user?.role]);
 
   if (user?.role === "BUYER") {
     return (
       <div className="portal-page">
         <h1>My devices</h1>
         <p className="portal-lead">
-          Buyer-only accounts purchase through the marketplace. Individual Home accounts can list
-          devices here. Open <Link to="/app/marketplace">Marketplace</Link>.
+          Buyer-only accounts purchase through the marketplace. Individual accounts list devices
+          here.
         </p>
+        <Link to="/app/marketplace">Open marketplace →</Link>
       </div>
     );
   }
@@ -135,7 +195,7 @@ export function HomeDevicesPage() {
     e.preventDefault();
     setMessage(null);
     try {
-      await apiFetch("/api/v1/devices", {
+      const device = await apiFetch<Device>("/api/v1/devices", {
         method: "POST",
         body: JSON.stringify({
           category: form.category,
@@ -143,6 +203,7 @@ export function HomeDevicesPage() {
           model: form.model,
           serialNumber: form.serialNumber || undefined,
           conditionNotes: form.conditionNotes || undefined,
+          accessories: form.accessories || undefined,
         }),
       });
       setForm({
@@ -151,22 +212,12 @@ export function HomeDevicesPage() {
         model: "",
         serialNumber: "",
         conditionNotes: "",
+        accessories: "",
       });
       await refresh();
-      setMessage("Device saved as draft.");
+      navigate(`/app/devices/${device.id}`);
     } catch (err) {
       setMessage(err instanceof ApiClientError ? err.message : "Could not create device");
-    }
-  }
-
-  async function activate(id: string) {
-    setMessage(null);
-    try {
-      await apiFetch(`/api/v1/devices/${id}/activate`, { method: "POST" });
-      await refresh();
-      setMessage("Device activated and ready for auction.");
-    } catch (err) {
-      setMessage(err instanceof ApiClientError ? err.message : "Activate failed");
     }
   }
 
@@ -175,8 +226,16 @@ export function HomeDevicesPage() {
       <header className="portal-page__header">
         <div>
           <h1>My devices</h1>
-          <p className="portal-lead">Submit device details, activate, then list for bidding.</p>
+          <p className="portal-lead">
+            Add details, open the device, upload audit PDF + media, then submit for verification.
+            {seller && seller.kycStatus !== "APPROVED"
+              ? ` KYC is ${seller.kycStatus} — submit needs approval.`
+              : ""}
+          </p>
         </div>
+        <Link className="portal__btn portal__btn--ghost" to="/app/tools">
+          Tools hub
+        </Link>
       </header>
       {message && <p className="portal-alert">{message}</p>}
 
@@ -229,9 +288,17 @@ export function HomeDevicesPage() {
               onChange={(e) => setForm((f) => ({ ...f, conditionNotes: e.target.value }))}
             />
           </label>
+          <label className="portal-form__full">
+            Accessories
+            <input
+              value={form.accessories}
+              onChange={(e) => setForm((f) => ({ ...f, accessories: e.target.value }))}
+              placeholder="Charger, box, stylus…"
+            />
+          </label>
         </div>
         <button className="portal__btn portal__btn--primary" type="submit">
-          Save draft device
+          Save &amp; continue
         </button>
       </form>
 
@@ -241,7 +308,8 @@ export function HomeDevicesPage() {
             <tr>
               <th>Device</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th>Grade / range</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -259,31 +327,253 @@ export function HomeDevicesPage() {
                   </span>
                 </td>
                 <td>
-                  {d.status === "DRAFT" && (
-                    <button
-                      type="button"
-                      className="portal__btn portal__btn--ghost"
-                      onClick={() => void activate(d.id)}
-                    >
-                      Activate
-                    </button>
+                  {d.grade ? (
+                    <>
+                      {d.grade}
+                      <div className="muted">
+                        {formatInr(d.priceRangeMin)} – {formatInr(d.priceRangeMax)}
+                      </div>
+                    </>
+                  ) : (
+                    "—"
                   )}
-                  {d.status === "ACTIVE" && (
-                    <Link to="/app/marketplace" className="portal__btn portal__btn--ghost">
-                      Create auction →
-                    </Link>
-                  )}
+                </td>
+                <td>
+                  <Link className="portal__btn portal__btn--ghost" to={`/app/devices/${d.id}`}>
+                    Open →
+                  </Link>
                 </td>
               </tr>
             ))}
             {devices.length === 0 && (
               <tr>
-                <td colSpan={3}>No devices yet.</td>
+                <td colSpan={4}>No devices yet.</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+export function HomeDeviceDetailPage() {
+  const { deviceId } = useParams<{ deviceId: string }>();
+  const [device, setDevice] = useState<Device | null>(null);
+  const [evidence, setEvidence] = useState<DeviceEvidence[]>([]);
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [videoUrl, setVideoUrl] = useState("");
+
+  async function refresh() {
+    if (!deviceId) return;
+    const [d, e] = await Promise.all([
+      apiFetch<Device>(`/api/v1/devices/${deviceId}`),
+      apiFetch<DeviceEvidence[]>(`/api/v1/devices/${deviceId}/evidence`).catch(
+        () => [] as DeviceEvidence[],
+      ),
+    ]);
+    setDevice(d);
+    setEvidence(e);
+  }
+
+  useEffect(() => {
+    void refresh().catch((err) => setMessage(err instanceof Error ? err.message : "Load failed"));
+  }, [deviceId]);
+
+  async function uploadFile(type: "AUDIT_PDF" | "IMAGE", file: File | null) {
+    if (!deviceId || !file) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const dataBase64 = await fileToBase64(file);
+      await apiFetch(`/api/v1/devices/${deviceId}/evidence`, {
+        method: "POST",
+        body: JSON.stringify({
+          type,
+          fileName: file.name,
+          contentType: file.type || (type === "AUDIT_PDF" ? "application/pdf" : "image/jpeg"),
+          dataBase64,
+          label: type === "AUDIT_PDF" ? "Audit report" : "Device photo",
+        }),
+      });
+      await refresh();
+      setMessage(`${type === "AUDIT_PDF" ? "Audit PDF" : "Image"} uploaded.`);
+    } catch (err) {
+      setMessage(err instanceof ApiClientError ? err.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addVideo(e: FormEvent) {
+    e.preventDefault();
+    if (!deviceId || !videoUrl.trim()) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiFetch(`/api/v1/devices/${deviceId}/evidence`, {
+        method: "POST",
+        body: JSON.stringify({
+          type: "VIDEO",
+          fileName: "device-walkthrough.mp4",
+          contentType: "video/mp4",
+          url: videoUrl.trim(),
+          label: "Video reference",
+        }),
+      });
+      setVideoUrl("");
+      await refresh();
+      setMessage("Video reference saved.");
+    } catch (err) {
+      setMessage(err instanceof ApiClientError ? err.message : "Could not save video URL");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitVerification() {
+    if (!deviceId) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiFetch(`/api/v1/devices/${deviceId}/submit-verification`, { method: "POST" });
+      await refresh();
+      setMessage("Submitted for admin remote review.");
+    } catch (err) {
+      setMessage(err instanceof ApiClientError ? err.message : "Submit failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!device) {
+    return (
+      <div className="portal-page">
+        <p className="portal-lead">{message ?? "Loading device…"}</p>
+        <Link to="/app/devices">← Back</Link>
+      </div>
+    );
+  }
+
+  const hasPdf = evidence.some((e) => e.type === "AUDIT_PDF");
+  const hasImage = evidence.some((e) => e.type === "IMAGE");
+  const canSubmit =
+    ["DRAFT", "MEDIA_PENDING", "REWORK"].includes(device.status) && hasPdf && hasImage;
+
+  return (
+    <div className="portal-page">
+      <header className="portal-page__header">
+        <div>
+          <p className="portal-kicker">
+            <Link to="/app/devices">Devices</Link> · {device.status}
+          </p>
+          <h1>
+            {device.manufacturer} {device.model}
+          </h1>
+          <p className="portal-lead">
+            {device.category}
+            {device.serialNumber ? ` · S/N ${device.serialNumber}` : ""}
+          </p>
+        </div>
+      </header>
+
+      {message && <p className="portal-alert">{message}</p>}
+
+      {(device.grade || device.priceRangeMin) && (
+        <div className="journey-banner journey-banner--success">
+          <strong>Grade {device.grade ?? "—"}</strong>
+          <span>
+            Tentative range {formatInr(device.priceRangeMin)} – {formatInr(device.priceRangeMax)}
+            {device.priceRangeOverridden ? " (admin override)" : ""}
+          </span>
+          {(device.status === "AUTHORIZED" || device.status === "ACTIVE") && (
+            <Link to="/app/marketplace">List for auction →</Link>
+          )}
+        </div>
+      )}
+
+      {device.adminNotes && (
+        <p className="portal-lead">
+          Admin notes: {device.adminNotes}
+          {device.physicalRequired ? " · Physical verification flagged" : ""}
+        </p>
+      )}
+
+      <section className="portal-section">
+        <h2>1. Tools (placeholders)</h2>
+        <p className="portal-lead">
+          CYVRA Erase™ / XCQC™ downloads are coming soon. Use your certified wipe workflow, then
+          upload the audit PDF below.
+        </p>
+        <Link to="/app/tools">Open tools hub →</Link>
+      </section>
+
+      <section className="portal-section">
+        <h2>2. Upload evidence</h2>
+        <div className="portal-form__grid">
+          <label>
+            Audit PDF (required)
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={busy}
+              onChange={(e) => void uploadFile("AUDIT_PDF", e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <label>
+            Device photo (required)
+            <input
+              type="file"
+              accept="image/*"
+              disabled={busy}
+              onChange={(e) => void uploadFile("IMAGE", e.target.files?.[0] ?? null)}
+            />
+          </label>
+        </div>
+        <form className="portal-form" onSubmit={addVideo}>
+          <label>
+            Video reference URL (optional)
+            <input
+              type="url"
+              placeholder="https://…"
+              value={videoUrl}
+              onChange={(e) => setVideoUrl(e.target.value)}
+            />
+          </label>
+          <button className="portal__btn portal__btn--ghost" type="submit" disabled={busy}>
+            Save video URL
+          </button>
+        </form>
+
+        <ul className="evidence-list">
+          {evidence.map((ev) => (
+            <li key={ev.id}>
+              <strong>{ev.type}</strong> — {ev.fileName}
+              {ev.label ? ` (${ev.label})` : ""}
+            </li>
+          ))}
+          {evidence.length === 0 && <li>No evidence uploaded yet.</li>}
+        </ul>
+      </section>
+
+      <section className="portal-section">
+        <h2>3. Submit for remote verification</h2>
+        <p className="portal-lead">
+          Requires approved KYC, one audit PDF, and at least one photo. Admin grades remotely and
+          may set a physical-verification flag.
+        </p>
+        <button
+          type="button"
+          className="portal__btn portal__btn--primary"
+          disabled={!canSubmit || busy}
+          onClick={() => void submitVerification()}
+        >
+          {device.status === "AWAITING_VERIFICATION"
+            ? "Already awaiting review"
+            : "Submit for verification"}
+        </button>
+      </section>
     </div>
   );
 }
@@ -362,7 +652,7 @@ export function HomeMarketplacePage() {
       <header className="portal-page__header">
         <div>
           <h1>Marketplace</h1>
-          <p className="portal-lead">Verified listings with transparent bidding.</p>
+          <p className="portal-lead">List authorized devices or place bids as an Individual.</p>
         </div>
       </header>
       {message && <p className="portal-alert">{message}</p>}
@@ -381,7 +671,8 @@ export function HomeMarketplacePage() {
                 <option value="">Select device</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.manufacturer} {d.model} ({d.status})
+                    {d.manufacturer} {d.model} ({d.status}
+                    {d.grade ? ` · ${d.grade}` : ""})
                   </option>
                 ))}
               </select>
@@ -478,6 +769,12 @@ export function HomeProfilePage() {
   const [businessName, setBusinessName] = useState("");
   const [panNumber, setPanNumber] = useState("");
   const [bankIfsc, setBankIfsc] = useState("");
+  const [bankAccount, setBankAccount] = useState("");
+  const [aadhaarLast4, setAadhaarLast4] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [profile, setProfile] = useState<SellerProfile | BuyerProfile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -493,11 +790,33 @@ export function HomeProfilePage() {
         setBusinessName(me.businessName ?? "");
         if ("panNumber" in me) setPanNumber((me as SellerProfile).panNumber ?? "");
         if ("bankIfsc" in me) setBankIfsc((me as SellerProfile).bankIfsc ?? "");
+        if ("bankAccount" in me) setBankAccount((me as SellerProfile).bankAccount ?? "");
+        if ("aadhaarLast4" in me) setAadhaarLast4((me as SellerProfile).aadhaarLast4 ?? "");
+        setAddressLine(me.addressLine ?? "");
+        setCity(me.city ?? "");
+        setState(me.state ?? "");
+        setPostalCode(me.postalCode ?? "");
       } catch {
         setProfile(null);
       }
     })();
   }, [base]);
+
+  function sellerPayload() {
+    return {
+      displayName,
+      businessName: businessName || undefined,
+      panNumber: panNumber || undefined,
+      bankIfsc: bankIfsc || undefined,
+      bankAccount: bankAccount || undefined,
+      aadhaarLast4: aadhaarLast4 || undefined,
+      addressLine: addressLine || undefined,
+      city: city || undefined,
+      state: state || undefined,
+      postalCode: postalCode || undefined,
+      country: "IN",
+    };
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -506,26 +825,22 @@ export function HomeProfilePage() {
       if (!profile) {
         const created = await apiFetch<SellerProfile | BuyerProfile>(base, {
           method: "POST",
-          body: JSON.stringify({
-            displayName,
-            businessName: businessName || undefined,
-            ...(isSellerSide
-              ? { panNumber: panNumber || undefined, bankIfsc: bankIfsc || undefined }
-              : {}),
-          }),
+          body: JSON.stringify(
+            isSellerSide
+              ? sellerPayload()
+              : { displayName, businessName: businessName || undefined },
+          ),
         });
         setProfile(created);
         setMessage("Profile created.");
       } else {
         const updated = await apiFetch<SellerProfile | BuyerProfile>(`${base}/me`, {
           method: "PATCH",
-          body: JSON.stringify({
-            displayName,
-            businessName: businessName || undefined,
-            ...(isSellerSide
-              ? { panNumber: panNumber || undefined, bankIfsc: bankIfsc || undefined }
-              : {}),
-          }),
+          body: JSON.stringify(
+            isSellerSide
+              ? sellerPayload()
+              : { displayName, businessName: businessName || undefined },
+          ),
         });
         setProfile(updated);
         setMessage("Profile updated.");
@@ -542,7 +857,7 @@ export function HomeProfilePage() {
         method: "POST",
       });
       setProfile(updated);
-      setMessage("KYC submitted for review.");
+      setMessage("KYC submitted for admin review.");
     } catch (err) {
       setMessage(err instanceof ApiClientError ? err.message : "KYC submit failed");
     }
@@ -550,32 +865,63 @@ export function HomeProfilePage() {
 
   return (
     <div className="portal-page">
-      <h1>Profile</h1>
+      <h1>Profile &amp; KYC</h1>
       <p className="portal-lead">
         Account: {user?.email} · Role: {user?.role}
+        {user?.otpVerified ? " · OTP stub verified" : " · OTP stub pending"}
       </p>
       {message && <p className="portal-alert">{message}</p>}
       <form className="portal-form" onSubmit={save}>
-        <label>
-          Display name
-          <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-        </label>
-        <label>
-          Business name (optional)
-          <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
-        </label>
-        {isSellerSide && (
-          <>
-            <label>
-              PAN (optional)
-              <input value={panNumber} onChange={(e) => setPanNumber(e.target.value)} />
-            </label>
-            <label>
-              Bank IFSC (optional)
-              <input value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} />
-            </label>
-          </>
-        )}
+        <div className="portal-form__grid">
+          <label>
+            Display name
+            <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </label>
+          <label>
+            Business name (optional)
+            <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
+          </label>
+          {isSellerSide && (
+            <>
+              <label>
+                PAN
+                <input value={panNumber} onChange={(e) => setPanNumber(e.target.value)} />
+              </label>
+              <label>
+                Aadhaar last 4
+                <input
+                  maxLength={4}
+                  value={aadhaarLast4}
+                  onChange={(e) => setAadhaarLast4(e.target.value)}
+                />
+              </label>
+              <label>
+                Bank account
+                <input value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
+              </label>
+              <label>
+                Bank IFSC
+                <input value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} />
+              </label>
+              <label className="portal-form__full">
+                Address
+                <input value={addressLine} onChange={(e) => setAddressLine(e.target.value)} />
+              </label>
+              <label>
+                City
+                <input value={city} onChange={(e) => setCity(e.target.value)} />
+              </label>
+              <label>
+                State
+                <input value={state} onChange={(e) => setState(e.target.value)} />
+              </label>
+              <label>
+                PIN
+                <input value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
+              </label>
+            </>
+          )}
+        </div>
         {isSellerSide && profile && "kycStatus" in profile && (
           <p>
             KYC status: <strong>{profile.kycStatus}</strong>
@@ -593,6 +939,11 @@ export function HomeProfilePage() {
             >
               Submit KYC
             </button>
+          )}
+          {!user?.otpVerified && (
+            <Link className="portal__btn portal__btn--ghost" to="/app/verify-otp">
+              OTP stub
+            </Link>
           )}
         </div>
       </form>
