@@ -1,17 +1,31 @@
 /**
  * Seed default Category × Grade tentative price ranges (INR).
  * Run: npm run db:seed --workspace=apps/api
- *
- * Env must be loaded before importing prisma (ESM evaluates imports first).
  */
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config as loadEnv } from "dotenv";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma/client.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: path.resolve(__dirname, "../../../.env") });
+const envPath = path.resolve(__dirname, "../../../.env");
+loadEnv({ path: envPath });
 
-const { prisma } = await import("../src/db.js");
+const connectionString = process.env.DATABASE_URL?.trim();
+if (!connectionString) {
+  console.error(
+    `DATABASE_URL is missing.\n` +
+      `Expected it in the environment or in: ${envPath}\n` +
+      `Fix: rewrite repo-root .env, then run:\n` +
+      `  set -a && source .env && set +a && npm run db:seed --workspace=apps/api`,
+  );
+  process.exit(1);
+}
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+});
 
 const categories = [
   "LAPTOP",
@@ -31,7 +45,6 @@ const grades = [
   { grade: "SCRAP" as const, min: 500, max: 2500 },
 ];
 
-// Category multipliers (relative to laptop baseline)
 const multipliers: Record<(typeof categories)[number], number> = {
   LAPTOP: 1,
   DESKTOP: 0.85,
@@ -43,6 +56,7 @@ const multipliers: Record<(typeof categories)[number], number> = {
 };
 
 async function main() {
+  console.log(`Seeding via host: ${new URL(connectionString!).hostname}`);
   let count = 0;
   for (const category of categories) {
     const m = multipliers[category];
