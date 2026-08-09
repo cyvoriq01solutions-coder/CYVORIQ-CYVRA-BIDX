@@ -2,9 +2,30 @@
 
 Your API on Render must use Neon `DATABASE_URL` (pooled) + `DIRECT_URL` (direct).
 
+**Where to run:** Render Shell (paid) **or GitHub Codespaces** (fine on Free Render). Migrations talk to Neon directly — they do not need Render Shell.
+
 ## Path A — Fresh Neon database (no tables yet)
 
-On Render **Shell**:
+In **GitHub Codespaces** (recommended if Render Shell is unavailable):
+
+1. Open a Codespace on `main` (or the branch that has the Phase 1 migration).
+2. Create `apps/api/.env` with the **same** two URLs you put on Render (no quotes):
+
+```bash
+# apps/api/.env  (do not commit)
+DATABASE_URL="postgresql://…-pooler….neon.tech/neondb?sslmode=require"
+DIRECT_URL="postgresql://….neon.tech/neondb?sslmode=require"
+```
+
+3. Install + migrate + seed:
+
+```bash
+npm install
+npm run db:migrate:deploy --workspace=apps/api
+npm run db:seed --workspace=apps/api
+```
+
+Or on Render **Shell** (if your plan includes it):
 
 ```bash
 npm run db:migrate:deploy --workspace=apps/api

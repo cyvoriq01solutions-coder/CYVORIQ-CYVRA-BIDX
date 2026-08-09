@@ -3,14 +3,20 @@
 API is live: `https://cyvra-auction.onrender.com`  
 `/health` and `/health/db` should return ok.
 
-## 1. Apply Neon schema + seed (Render Shell)
+## 1. Apply Neon schema + seed
 
-Fresh Neon (recommended for this rebuild):
+Render **Free has no Shell** — use **GitHub Codespaces** (same as before). Commands hit Neon; Render only needs the env vars already set.
+
+In Codespace on `main`:
 
 ```bash
+# Put DATABASE_URL + DIRECT_URL in apps/api/.env (same values as Render; do not commit)
+npm install
 npm run db:migrate:deploy --workspace=apps/api
 npm run db:seed --workspace=apps/api
 ```
+
+See `NEON-APPLY.md` for Path B if the DB already has older tables.
 
 Verify:
 
