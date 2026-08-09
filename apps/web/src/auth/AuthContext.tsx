@@ -11,6 +11,7 @@ import type { AuthResult, PublicUser, UserRole } from "@cyvra/shared";
 import { apiFetch, configureApiAuth, API_URL } from "../lib/api.js";
 
 const STORAGE_KEY = "cyvoriq.auth.v1";
+const OTP_STUB_KEY = "cyvoriq.otpStub.v1";
 
 interface StoredSession {
   user: PublicUser;
@@ -22,13 +23,16 @@ interface AuthContextValue {
   user: PublicUser | null;
   accessToken: string | null;
   ready: boolean;
+  lastOtpStub: string | null;
   login: (email: string, password: string) => Promise<PublicUser>;
   register: (input: {
     email: string;
     password: string;
     role: "INDIVIDUAL" | "BUYER" | "SELLER" | "CORPORATE";
     phone?: string;
-  }) => Promise<PublicUser>;
+  }) => Promise<AuthResult>;
+  verifyOtp: (code: string) => Promise<PublicUser>;
+  refreshMe: () => Promise<PublicUser | null>;
   logout: () => Promise<void>;
   portalPathFor: (role: UserRole) => string;
 }
@@ -72,6 +76,9 @@ export function portalPathFor(role: UserRole): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(null);
   const [ready, setReady] = useState(false);
+  const [lastOtpStub, setLastOtpStub] = useState<string | null>(() =>
+    sessionStorage.getItem(OTP_STUB_KEY),
+  );
 
   const applySession = useCallback((result: AuthResult) => {
     const next: StoredSession = {
@@ -81,12 +88,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     setSession(next);
     saveStored(next);
+    if (result.otpStub) {
+      sessionStorage.setItem(OTP_STUB_KEY, result.otpStub);
+      setLastOtpStub(result.otpStub);
+    }
     return result.user;
   }, []);
 
   const clearSession = useCallback(() => {
     setSession(null);
     saveStored(null);
+    sessionStorage.removeItem(OTP_STUB_KEY);
+    setLastOtpStub(null);
   }, []);
 
   const refreshAccessToken = useCallback(async () => {
@@ -129,7 +142,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     setSession(stored);
-    // Validate token; refresh if needed
     (async () => {
       try {
         const me = await apiFetch<PublicUser>("/api/v1/auth/me");
@@ -168,10 +180,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         { method: "POST", body: JSON.stringify(input) },
         { auth: false },
       );
-      return applySession(result);
+      applySession(result);
+      return result;
     },
     [applySession],
   );
+
+  const verifyOtp = useCallback(async (code: string) => {
+    const user = await apiFetch<PublicUser>("/api/v1/auth/otp/verify", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    });
+    setSession((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, user };
+      saveStored(next);
+      return next;
+    });
+    sessionStorage.removeItem(OTP_STUB_KEY);
+    setLastOtpStub(null);
+    return user;
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const me = await apiFetch<PublicUser>("/api/v1/auth/me");
+      setSession((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, user: me };
+        saveStored(next);
+        return next;
+      });
+      return me;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const logout = useCallback(async () => {
     const current = loadStored();
@@ -197,12 +241,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       accessToken: session?.accessToken ?? null,
       ready,
+      lastOtpStub,
       login,
       register,
+      verifyOtp,
+      refreshMe,
       logout,
       portalPathFor,
     }),
-    [session, ready, login, register, logout],
+    [session, ready, lastOtpStub, login, register, verifyOtp, refreshMe, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -60,6 +60,7 @@ export function HomePortalLayout() {
       links={[
         { to: "/app", label: "Dashboard", end: true },
         { to: "/app/devices", label: "My devices" },
+        { to: "/app/tools", label: "Tools" },
         { to: "/app/marketplace", label: "Marketplace" },
         { to: "/app/profile", label: "Profile" },
       ]}
@@ -90,6 +91,7 @@ export function AdminPortalLayout() {
       links={[
         { to: "/admin", label: "Overview", end: true },
         { to: "/admin/kyc", label: "Seller KYC" },
+        { to: "/admin/verification", label: "Verification" },
         { to: "/admin/compliance", label: "Compliance" },
         { to: "/admin/marketplace", label: "Marketplace" },
       ]}

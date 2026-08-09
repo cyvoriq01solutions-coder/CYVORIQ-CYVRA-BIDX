@@ -489,6 +489,107 @@
   font: inherit;
 }
 
+.portal-page--narrow {
+  max-width: 32rem;
+}
+
+.portal-alert--info {
+  background: #e8f6f8;
+  color: #0b4f57;
+}
+
+.journey-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.1rem;
+  border-left: 3px solid #1aa6b7;
+  background: #f2f8fa;
+}
+
+.journey-banner--success {
+  border-left-color: #0f7a66;
+  background: #eef8f4;
+}
+
+.journey-steps {
+  list-style: none;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.journey-steps li {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--cq-line);
+  font-size: 0.82rem;
+  color: var(--cq-ink-soft);
+}
+
+.journey-steps li.is-done {
+  background: #e8f6f8;
+  color: #0b4f57;
+  border-color: #b7dde3;
+}
+
+.portal-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.portal-metrics > div {
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--cq-line);
+}
+
+.portal-section {
+  margin: 1.75rem 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--cq-line);
+}
+
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0;
+}
+
+.tools-block {
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--cq-line);
+}
+
+.tools-block h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+.evidence-list {
+  margin: 1rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--cq-ink-soft);
+}
+
+.status-pill--awaiting_verification,
+.status-pill--authorized,
+.status-pill--verified {
+  background: #e4f0ed;
+  color: var(--cq-ok);
+}
+
+.status-pill--rework,
+.status-pill--media_pending {
+  background: #fff4e5;
+  color: #b54708;
+}
+
 @media (max-width: 720px) {
   .portal__brand-text {
     display: none;
