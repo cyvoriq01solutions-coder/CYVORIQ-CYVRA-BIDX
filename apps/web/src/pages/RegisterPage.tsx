@@ -1,15 +1,12 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import type { UserRole } from "@cyvra/shared";
 import { useAuth, portalPathFor } from "../auth/AuthContext.js";
 import { ApiClientError } from "../lib/api.js";
 
-type AccountType = "individual" | "buyer" | "enterprise";
+type AccountType = "individual" | "enterprise";
 
-function roleForType(t: AccountType): Exclude<UserRole, "ADMIN"> {
-  if (t === "enterprise") return "CORPORATE";
-  if (t === "buyer") return "BUYER";
-  return "SELLER";
+function roleForType(t: AccountType): "INDIVIDUAL" | "CORPORATE" {
+  return t === "enterprise" ? "CORPORATE" : "INDIVIDUAL";
 }
 
 export function RegisterPage() {
@@ -19,7 +16,7 @@ export function RegisterPage() {
 
   const initialType = useMemo<AccountType>(() => {
     const q = params.get("type");
-    if (q === "enterprise" || q === "buyer" || q === "individual") return q;
+    if (q === "enterprise") return "enterprise";
     return "individual";
   }, [params]);
 
@@ -31,6 +28,7 @@ export function RegisterPage() {
   const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [otpHint, setOtpHint] = useState<string | null>(null);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -55,6 +53,7 @@ export function RegisterPage() {
         role: roleForType(accountType),
         phone: phone.trim() || undefined,
       });
+      setOtpHint("OTP stub active — use code 000000 on the next screen if prompted.");
       navigate(portalPathFor(user.role), { replace: true });
     } catch (err) {
       setError(
@@ -72,41 +71,29 @@ export function RegisterPage() {
           <img src="/logo.png" alt="CYVORIQ Solutions" />
         </Link>
         <h1>Create your CYVORIQ account</h1>
-        <p className="auth-card__lead">Choose how you want to use the platform.</p>
+        <p className="auth-card__lead">
+          Individual (Home / SOHO) for single devices, or Enterprise for bulk recovery.
+        </p>
 
         <div className="auth-type-grid" role="radiogroup" aria-label="Account type">
-          {(
-            [
-              {
-                id: "individual" as const,
-                title: "Individual seller",
-                desc: "Sell your personal device securely.",
-              },
-              {
-                id: "buyer" as const,
-                title: "Buyer",
-                desc: "Explore and bid on verified assets.",
-              },
-              {
-                id: "enterprise" as const,
-                title: "Enterprise",
-                desc: "Manage organizational IT asset recovery.",
-              },
-            ] as const
-          ).map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className={
-                accountType === opt.id ? "auth-type is-selected" : "auth-type"
-              }
-              onClick={() => setAccountType(opt.id)}
-              aria-pressed={accountType === opt.id}
-            >
-              <strong>{opt.title}</strong>
-              <span>{opt.desc}</span>
-            </button>
-          ))}
+          <button
+            type="button"
+            className={accountType === "individual" ? "auth-type is-selected" : "auth-type"}
+            onClick={() => setAccountType("individual")}
+            aria-pressed={accountType === "individual"}
+          >
+            <strong>Individual (Home / SOHO)</strong>
+            <span>Sell or buy a single verified device securely.</span>
+          </button>
+          <button
+            type="button"
+            className={accountType === "enterprise" ? "auth-type is-selected" : "auth-type"}
+            onClick={() => setAccountType("enterprise")}
+            aria-pressed={accountType === "enterprise"}
+          >
+            <strong>Enterprise</strong>
+            <span>Bulk IT asset disposal or corporate buying.</span>
+          </button>
         </div>
 
         <form className="auth-form" onSubmit={onSubmit}>
@@ -121,7 +108,7 @@ export function RegisterPage() {
             />
           </label>
           <label>
-            Mobile number (optional)
+            Mobile number (optional — OTP stub)
             <input
               type="tel"
               autoComplete="tel"
@@ -162,6 +149,7 @@ export function RegisterPage() {
             I accept the CYVORIQ terms and privacy policy.
           </label>
           {error && <p className="auth-form__error">{error}</p>}
+          {otpHint && <p className="portal-lead">{otpHint}</p>}
           <button className="portal__btn portal__btn--primary" type="submit" disabled={busy}>
             {busy ? "Creating account…" : "Create account"}
           </button>

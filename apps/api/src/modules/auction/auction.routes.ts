@@ -6,7 +6,7 @@ import { requireRole } from "../auth/middleware/require-role.js";
 
 export const auctionRouter = Router();
 
-auctionRouter.post("/", requireAuth, requireRole("SELLER", "CORPORATE"), async (req, res, next) => {
+auctionRouter.post("/", requireAuth, requireRole("INDIVIDUAL", "SELLER", "CORPORATE"), async (req, res, next) => {
   try {
     const input = createAuctionSchema.parse(req.body);
     const auction = await auctionService.createAuction(req.user!.sub, req.user!.role, input);

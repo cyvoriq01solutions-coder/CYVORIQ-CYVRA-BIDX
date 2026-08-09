@@ -1,22 +1,25 @@
 import { Router } from "express";
 import * as sellerService from "./seller.service.js";
-import { createSellerSchema, updateSellerSchema } from "./seller.validation.js";
+import { createSellerSchema, rejectKycSchema, updateSellerSchema } from "./seller.validation.js";
 import { requireAuth } from "../auth/middleware/require-auth.js";
 import { requireRole } from "../auth/middleware/require-role.js";
 
 export const sellerRouter = Router();
 
-// ---- Self-service (the authenticated user manages their own profile) ----
-
-sellerRouter.post("/", requireAuth, requireRole("SELLER", "CORPORATE"), async (req, res, next) => {
-  try {
-    const input = createSellerSchema.parse(req.body);
-    const seller = await sellerService.createSeller(req.user!.sub, req.user!.role, input);
-    res.status(201).json({ success: true, data: seller });
-  } catch (err) {
-    next(err);
-  }
-});
+sellerRouter.post(
+  "/",
+  requireAuth,
+  requireRole("INDIVIDUAL", "SELLER", "CORPORATE"),
+  async (req, res, next) => {
+    try {
+      const input = createSellerSchema.parse(req.body);
+      const seller = await sellerService.createSeller(req.user!.sub, req.user!.role, input);
+      res.status(201).json({ success: true, data: seller });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 sellerRouter.get("/me", requireAuth, async (req, res, next) => {
   try {
@@ -46,7 +49,14 @@ sellerRouter.post("/me/kyc/submit", requireAuth, async (req, res, next) => {
   }
 });
 
-// ---- Admin (KYC review + lookup) ----
+sellerRouter.get("/admin/pending", requireAuth, requireRole("ADMIN"), async (_req, res, next) => {
+  try {
+    const list = await sellerService.listPendingKyc();
+    res.status(200).json({ success: true, data: list });
+  } catch (err) {
+    next(err);
+  }
+});
 
 sellerRouter.get("/:sellerId", requireAuth, requireRole("ADMIN"), async (req, res, next) => {
   try {
@@ -68,7 +78,7 @@ sellerRouter.post(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 sellerRouter.post(
@@ -77,10 +87,11 @@ sellerRouter.post(
   requireRole("ADMIN"),
   async (req, res, next) => {
     try {
-      const seller = await sellerService.rejectKyc(req.params.sellerId as string);
+      const input = rejectKycSchema.parse(req.body ?? {});
+      const seller = await sellerService.rejectKyc(req.params.sellerId as string, input.notes);
       res.status(200).json({ success: true, data: seller });
     } catch (err) {
       next(err);
     }
-  }
+  },
 );

@@ -12,7 +12,7 @@ export async function createAuction(
   if (!device || device.ownerId !== sellerId) {
     throw AuctionErrors.deviceNotOwned();
   }
-  if (device.status !== "ACTIVE") {
+  if (device.status !== "ACTIVE" && device.status !== "AUTHORIZED") {
     throw AuctionErrors.deviceNotActive();
   }
 
@@ -69,7 +69,7 @@ export async function placeBid(
   bidderRole: UserRole,
   amount: number
 ) {
-  if (bidderRole !== "BUYER") {
+  if (bidderRole !== "BUYER" && bidderRole !== "INDIVIDUAL") {
     throw AuctionErrors.wrongRoleForBidding();
   }
 

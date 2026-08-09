@@ -6,7 +6,7 @@ import { requireRole } from "../auth/middleware/require-role.js";
 
 export const buyerRouter = Router();
 
-buyerRouter.post("/", requireAuth, requireRole("BUYER"), async (req, res, next) => {
+buyerRouter.post("/", requireAuth, requireRole("BUYER", "INDIVIDUAL"), async (req, res, next) => {
   try {
     const input = createBuyerSchema.parse(req.body);
     const buyer = await buyerService.createBuyer(req.user!.sub, req.user!.role, input);
