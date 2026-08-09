@@ -1,14 +1,17 @@
 /**
  * Seed default Category × Grade tentative price ranges (INR).
  * Run: npm run db:seed --workspace=apps/api
+ *
+ * Env must be loaded before importing prisma (ESM evaluates imports first).
  */
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config as loadEnv } from "dotenv";
-import { prisma } from "../src/db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(__dirname, "../../../.env") });
+
+const { prisma } = await import("../src/db.js");
 
 const categories = [
   "LAPTOP",
