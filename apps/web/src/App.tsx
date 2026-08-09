@@ -5,6 +5,7 @@ import {
   AdminPortalLayout,
   CorporatePortalLayout,
   HomePortalLayout,
+  PortalLayout,
 } from "./layouts/PortalLayout.js";
 import { ConsolePage } from "./pages/ConsolePage.js";
 import { LandingPage } from "./pages/LandingPage.js";
@@ -28,6 +29,17 @@ import {
   AdminKycPage,
   AdminMarketplacePage,
 } from "./pages/admin/AdminPages.js";
+import { AccountsDashboard } from "./pages/accounts/AccountsPages.js";
+
+function AccountsPortalLayout() {
+  return (
+    <PortalLayout
+      brand="CYVORIQ Accounts"
+      basePath="/accounts"
+      links={[{ to: "/accounts", label: "Wallets", end: true }]}
+    />
+  );
+}
 
 export function App() {
   return (
@@ -55,7 +67,7 @@ export function App() {
           <Route
             path="/app"
             element={
-              <RequireAuth roles={["BUYER", "SELLER"]}>
+              <RequireAuth roles={["INDIVIDUAL", "BUYER", "SELLER"]}>
                 <HomePortalLayout />
               </RequireAuth>
             }
@@ -94,7 +106,17 @@ export function App() {
             <Route path="marketplace" element={<AdminMarketplacePage />} />
           </Route>
 
-          {/* Dev harness — kept for manual API checks */}
+          <Route
+            path="/accounts"
+            element={
+              <RequireAuth roles={["ACCOUNTS", "ADMIN"]}>
+                <AccountsPortalLayout />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<AccountsDashboard />} />
+          </Route>
+
           <Route path="/console" element={<ConsolePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

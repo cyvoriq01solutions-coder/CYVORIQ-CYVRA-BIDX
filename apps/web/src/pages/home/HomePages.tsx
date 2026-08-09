@@ -24,14 +24,14 @@ export function HomeDashboard() {
         setDevices(deviceList);
         setAuctions(auctionList);
 
-        if (user?.role === "SELLER") {
+        if (user?.role === "SELLER" || user?.role === "INDIVIDUAL") {
           try {
             setSeller(await apiFetch<SellerProfile>("/api/v1/seller/me"));
           } catch {
             setSeller(null);
           }
         }
-        if (user?.role === "BUYER") {
+        if (user?.role === "BUYER" || user?.role === "INDIVIDUAL") {
           try {
             setBuyer(await apiFetch<BuyerProfile>("/api/v1/buyer/me"));
           } catch {
@@ -60,12 +60,12 @@ export function HomeDashboard() {
           <p className="portal-lead">Your technology asset journey starts here.</p>
         </div>
         <div className="portal-page__actions">
-          {user?.role === "SELLER" && (
+          {user?.role === "SELLER" || user?.role === "INDIVIDUAL" ? (
             <Link className="portal__btn portal__btn--primary" to="/app/devices">
               Sell a device
             </Link>
-          )}
-          {user?.role === "BUYER" && (
+          ) : null}
+          {(user?.role === "BUYER" || user?.role === "INDIVIDUAL") && (
             <Link className="portal__btn portal__btn--primary" to="/app/marketplace">
               Explore marketplace
             </Link>
@@ -90,8 +90,8 @@ export function HomeDashboard() {
         </div>
         <div className="portal-card">
           <h2>Profile</h2>
-          <p className="portal-stat">{user?.role === "SELLER" ? (seller ? "Ready" : "Setup") : buyer ? "Ready" : "Setup"}</p>
-          <p>{user?.role === "SELLER" ? "Seller KYC status" : "Buyer profile"}</p>
+          <p className="portal-stat">{user?.role === "BUYER" ? (buyer ? "Ready" : "Setup") : seller ? "Ready" : "Setup"}</p>
+          <p>{user?.role === "BUYER" ? "Buyer profile" : "Seller KYC status"}</p>
           <Link to="/app/profile">Open profile →</Link>
         </div>
       </div>
@@ -124,9 +124,8 @@ export function HomeDevicesPage() {
       <div className="portal-page">
         <h1>My devices</h1>
         <p className="portal-lead">
-          Buyer accounts purchase through the marketplace. Switch to an individual seller account to
-          list devices, or open{" "}
-          <Link to="/app/marketplace">Marketplace</Link>.
+          Buyer-only accounts purchase through the marketplace. Individual Home accounts can list
+          devices here. Open <Link to="/app/marketplace">Marketplace</Link>.
         </p>
       </div>
     );
@@ -305,12 +304,12 @@ export function HomeMarketplacePage() {
   async function refresh() {
     const [a, d] = await Promise.all([
       apiFetch<Auction[]>("/api/v1/auctions"),
-      user?.role === "SELLER"
+      user?.role === "SELLER" || user?.role === "INDIVIDUAL" || user?.role === "CORPORATE"
         ? apiFetch<Device[]>("/api/v1/devices")
         : Promise.resolve([] as Device[]),
     ]);
     setAuctions(a);
-    setDevices(d.filter((x) => x.status === "ACTIVE"));
+    setDevices(d.filter((x) => x.status === "ACTIVE" || x.status === "AUTHORIZED"));
   }
 
   useEffect(() => {
@@ -355,6 +354,9 @@ export function HomeMarketplacePage() {
     }
   }
 
+  const canSell = user?.role === "SELLER" || user?.role === "INDIVIDUAL" || user?.role === "CORPORATE";
+  const canBid = user?.role === "BUYER" || user?.role === "INDIVIDUAL";
+
   return (
     <div className="portal-page">
       <header className="portal-page__header">
@@ -365,9 +367,9 @@ export function HomeMarketplacePage() {
       </header>
       {message && <p className="portal-alert">{message}</p>}
 
-      {user?.role === "SELLER" && (
+      {canSell && (
         <form className="portal-form" onSubmit={createAuction}>
-          <h2>List an activated device</h2>
+          <h2>List an authorized device</h2>
           <div className="portal-form__grid">
             <label>
               Device
@@ -379,7 +381,7 @@ export function HomeMarketplacePage() {
                 <option value="">Select device</option>
                 {devices.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.manufacturer} {d.model}
+                    {d.manufacturer} {d.model} ({d.status})
                   </option>
                 ))}
               </select>
@@ -437,7 +439,7 @@ export function HomeMarketplacePage() {
                 <td>{a.currentHighestBid ? `₹${a.currentHighestBid}` : "—"}</td>
                 <td>{new Date(a.endTime).toLocaleString()}</td>
                 <td>
-                  {user?.role === "BUYER" && a.status === "PUBLISHED" && (
+                  {canBid && a.status === "PUBLISHED" && (
                     <div className="inline-bid">
                       <input
                         placeholder="Bid amount"
@@ -474,11 +476,13 @@ export function HomeProfilePage() {
   const { user } = useAuth();
   const [displayName, setDisplayName] = useState("");
   const [businessName, setBusinessName] = useState("");
+  const [panNumber, setPanNumber] = useState("");
+  const [bankIfsc, setBankIfsc] = useState("");
   const [profile, setProfile] = useState<SellerProfile | BuyerProfile | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const isSeller = user?.role === "SELLER";
-  const base = isSeller ? "/api/v1/seller" : "/api/v1/buyer";
+  const isSellerSide = user?.role !== "BUYER";
+  const base = isSellerSide ? "/api/v1/seller" : "/api/v1/buyer";
 
   useEffect(() => {
     (async () => {
@@ -487,6 +491,8 @@ export function HomeProfilePage() {
         setProfile(me);
         setDisplayName(me.displayName);
         setBusinessName(me.businessName ?? "");
+        if ("panNumber" in me) setPanNumber((me as SellerProfile).panNumber ?? "");
+        if ("bankIfsc" in me) setBankIfsc((me as SellerProfile).bankIfsc ?? "");
       } catch {
         setProfile(null);
       }
@@ -503,6 +509,9 @@ export function HomeProfilePage() {
           body: JSON.stringify({
             displayName,
             businessName: businessName || undefined,
+            ...(isSellerSide
+              ? { panNumber: panNumber || undefined, bankIfsc: bankIfsc || undefined }
+              : {}),
           }),
         });
         setProfile(created);
@@ -513,6 +522,9 @@ export function HomeProfilePage() {
           body: JSON.stringify({
             displayName,
             businessName: businessName || undefined,
+            ...(isSellerSide
+              ? { panNumber: panNumber || undefined, bankIfsc: bankIfsc || undefined }
+              : {}),
           }),
         });
         setProfile(updated);
@@ -552,7 +564,19 @@ export function HomeProfilePage() {
           Business name (optional)
           <input value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
         </label>
-        {isSeller && profile && "kycStatus" in profile && (
+        {isSellerSide && (
+          <>
+            <label>
+              PAN (optional)
+              <input value={panNumber} onChange={(e) => setPanNumber(e.target.value)} />
+            </label>
+            <label>
+              Bank IFSC (optional)
+              <input value={bankIfsc} onChange={(e) => setBankIfsc(e.target.value)} />
+            </label>
+          </>
+        )}
+        {isSellerSide && profile && "kycStatus" in profile && (
           <p>
             KYC status: <strong>{profile.kycStatus}</strong>
           </p>
@@ -561,7 +585,7 @@ export function HomeProfilePage() {
           <button className="portal__btn portal__btn--primary" type="submit">
             {profile ? "Save changes" : "Create profile"}
           </button>
-          {isSeller && profile && "kycStatus" in profile && profile.kycStatus !== "PENDING" && (
+          {isSellerSide && profile && "kycStatus" in profile && profile.kycStatus !== "PENDING" && (
             <button
               type="button"
               className="portal__btn portal__btn--ghost"

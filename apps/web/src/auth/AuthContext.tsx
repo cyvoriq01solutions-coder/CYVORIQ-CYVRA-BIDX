@@ -26,7 +26,7 @@ interface AuthContextValue {
   register: (input: {
     email: string;
     password: string;
-    role: Exclude<UserRole, "ADMIN">;
+    role: "INDIVIDUAL" | "BUYER" | "SELLER" | "CORPORATE";
     phone?: string;
   }) => Promise<PublicUser>;
   logout: () => Promise<void>;
@@ -57,8 +57,11 @@ export function portalPathFor(role: UserRole): string {
   switch (role) {
     case "ADMIN":
       return "/admin";
+    case "ACCOUNTS":
+      return "/accounts";
     case "CORPORATE":
       return "/corporate";
+    case "INDIVIDUAL":
     case "BUYER":
     case "SELLER":
     default:
@@ -157,7 +160,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (input: {
       email: string;
       password: string;
-      role: Exclude<UserRole, "ADMIN">;
+      role: "INDIVIDUAL" | "BUYER" | "SELLER" | "CORPORATE";
       phone?: string;
     }) => {
       const result = await apiFetch<AuthResult>(

@@ -1,18 +1,25 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import * as authService from "./auth.service.js";
-import { loginSchema, refreshSchema, registerSchema } from "./auth.validation.js";
+import {
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  verifyOtpStubSchema,
+} from "./auth.validation.js";
 import { requireAuth } from "./middleware/require-auth.js";
 
 export const authRouter = Router();
 
-// Credential-guessing endpoints get a tighter limit than the rest of the API.
 const authAttemptLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, error: { code: "AUTH_RATE_LIMITED", message: "Too many attempts. Try again later." } },
+  message: {
+    success: false,
+    error: { code: "AUTH_RATE_LIMITED", message: "Too many attempts. Try again later." },
+  },
 });
 
 authRouter.post("/register", authAttemptLimiter, async (req, res, next) => {
@@ -58,6 +65,16 @@ authRouter.post("/logout", async (req, res, next) => {
 authRouter.get("/me", requireAuth, async (req, res, next) => {
   try {
     const profile = await authService.getProfile(req.user!.sub);
+    res.status(200).json({ success: true, data: profile });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post("/otp/verify", requireAuth, authAttemptLimiter, async (req, res, next) => {
+  try {
+    const input = verifyOtpStubSchema.parse(req.body);
+    const profile = await authService.verifyOtpStub(req.user!.sub, input.code);
     res.status(200).json({ success: true, data: profile });
   } catch (err) {
     next(err);

@@ -4,6 +4,8 @@ export const AuthErrors = {
   emailTaken: () => new DomainError("AUTH_EMAIL_TAKEN", "An account with this email already exists.", 409),
   invalidCredentials: () =>
     new DomainError("AUTH_INVALID_CREDENTIALS", "Email or password is incorrect.", 401),
+  invalidOtp: () =>
+    new DomainError("AUTH_INVALID_OTP", "OTP code is incorrect.", 401),
   accountNotActive: (status: string) =>
     new DomainError("AUTH_ACCOUNT_NOT_ACTIVE", `Account status is ${status}, not ACTIVE.`, 403),
   invalidRefreshToken: () =>

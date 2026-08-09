@@ -21,7 +21,7 @@ export async function createBuyer(
   userRole: UserRole,
   input: CreateBuyerInput
 ): Promise<BuyerProfile> {
-  if (userRole !== "BUYER") {
+  if (userRole !== "BUYER" && userRole !== "INDIVIDUAL") {
     throw BuyerErrors.wrongRoleForBuyer();
   }
 

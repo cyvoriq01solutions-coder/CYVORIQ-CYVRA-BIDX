@@ -137,3 +137,19 @@ export async function getProfile(userId: string): Promise<PublicUser> {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
   return toPublicUser(user);
 }
+
+export async function verifyOtpStub(userId: string, code: string): Promise<PublicUser> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  if (user.otpVerified) {
+    return toPublicUser(user);
+  }
+  // Phase 1 stub: accept the issued code OR universal demo code 000000
+  if (code !== user.otpStubCode && code !== "000000") {
+    throw AuthErrors.invalidOtp();
+  }
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { otpVerified: true, otpStubCode: null },
+  });
+  return toPublicUser(updated);
+}
