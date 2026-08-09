@@ -94,9 +94,14 @@ export function HomeDashboard() {
             Tools hub
           </Link>
           {kycReady ? (
-            <Link className="portal__btn portal__btn--primary" to="/app/devices">
-              Add a device
-            </Link>
+            <>
+              <Link className="portal__btn portal__btn--ghost" to="/app/devices">
+                Add a device
+              </Link>
+              <Link className="portal__btn portal__btn--primary" to="/app/devices">
+                Upload PDF / photos / video
+              </Link>
+            </>
           ) : (
             <Link className="portal__btn portal__btn--primary" to="/app/profile">
               Complete KYC
@@ -227,7 +232,8 @@ export function HomeDevicesPage() {
         <div>
           <h1>My devices</h1>
           <p className="portal-lead">
-            Add details, open the device, upload audit PDF + media, then submit for verification.
+            Add a device, then open it to upload <strong>audit PDF</strong>, <strong>photos</strong>,
+            and optional <strong>video URL</strong> before submitting for verification.
             {seller && seller.kycStatus !== "APPROVED"
               ? ` KYC is ${seller.kycStatus} — submit needs approval.`
               : ""}
@@ -339,8 +345,10 @@ export function HomeDevicesPage() {
                   )}
                 </td>
                 <td>
-                  <Link className="portal__btn portal__btn--ghost" to={`/app/devices/${d.id}`}>
-                    Open →
+                  <Link className="portal__btn portal__btn--primary" to={`/app/devices/${d.id}`}>
+                    {["DRAFT", "MEDIA_PENDING", "REWORK"].includes(d.status)
+                      ? "Upload evidence →"
+                      : "Open device →"}
                   </Link>
                 </td>
               </tr>
