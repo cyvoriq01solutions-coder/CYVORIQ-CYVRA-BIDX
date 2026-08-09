@@ -22,9 +22,23 @@ loadEnv({ path: path.resolve(__dirname, "../../../.env") });
 const app = express();
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4000;
+// Comma-separated list supported so production can allow both
+// www.cyvoriq.in and cyvoriq.in (or Netlify preview URLs during testing).
 const CORS_ORIGIN = process.env.CORS_ORIGIN ?? "http://localhost:5173";
+const corsOrigins = CORS_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
 
-app.use(cors({ origin: CORS_ORIGIN }));
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Non-browser clients (curl, server-to-server) send no Origin header.
+      if (!origin || corsOrigins.includes(origin) || corsOrigins.includes("*")) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
+  }),
+);
 app.use(express.json());
 
 app.use(healthRouter);

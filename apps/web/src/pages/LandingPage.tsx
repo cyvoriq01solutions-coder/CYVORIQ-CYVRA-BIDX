@@ -51,7 +51,7 @@ export function LandingPage() {
             <a href="#how-it-works">How it works</a>
             <a href="#trust">Trust &amp; security</a>
             <a href="#enterprise">For enterprises</a>
-            <Link to="/console" className="landing__nav-cta">
+            <Link to="/login" className="landing__nav-cta">
               Sign in
             </Link>
           </div>
@@ -71,12 +71,12 @@ export function LandingPage() {
             highest bid win.
           </p>
           <div className="landing__cta-row">
-            <Link to="/console" className="landing__btn landing__btn--primary">
-              List your device
+            <Link to="/register?type=individual" className="landing__btn landing__btn--primary">
+              Sell your device
             </Link>
-            <a href="#enterprise" className="landing__btn landing__btn--secondary">
-              Disposing enterprise assets?
-            </a>
+            <Link to="/register?type=enterprise" className="landing__btn landing__btn--secondary">
+              Start enterprise disposal
+            </Link>
           </div>
         </div>
 
@@ -158,7 +158,7 @@ export function LandingPage() {
             <li>Live bidding among registered buyers</li>
             <li>Doorstep pickup once escrow is funded</li>
           </ul>
-          <Link to="/console" className="landing__btn landing__btn--secondary">
+          <Link to="/register?type=individual" className="landing__btn landing__btn--secondary">
             List a device
           </Link>
         </div>
@@ -170,9 +170,9 @@ export function LandingPage() {
             <li>Compliance certificate pack for every completed lot</li>
             <li>Chain-of-custody logging built for audit</li>
           </ul>
-          <a href="#trust" className="landing__btn landing__btn--secondary">
-            See our compliance approach
-          </a>
+          <Link to="/register?type=enterprise" className="landing__btn landing__btn--secondary">
+            Register enterprise
+          </Link>
         </div>
       </section>
 

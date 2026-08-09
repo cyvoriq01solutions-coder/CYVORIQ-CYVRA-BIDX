@@ -1,0 +1,212 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { AuthResult, PublicUser, UserRole } from "@cyvra/shared";
+import { apiFetch, configureApiAuth, API_URL } from "../lib/api.js";
+
+const STORAGE_KEY = "cyvoriq.auth.v1";
+
+interface StoredSession {
+  user: PublicUser;
+  accessToken: string;
+  refreshToken: string;
+}
+
+interface AuthContextValue {
+  user: PublicUser | null;
+  accessToken: string | null;
+  ready: boolean;
+  login: (email: string, password: string) => Promise<PublicUser>;
+  register: (input: {
+    email: string;
+    password: string;
+    role: Exclude<UserRole, "ADMIN">;
+    phone?: string;
+  }) => Promise<PublicUser>;
+  logout: () => Promise<void>;
+  portalPathFor: (role: UserRole) => string;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+function loadStored(): StoredSession | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as StoredSession;
+  } catch {
+    return null;
+  }
+}
+
+function saveStored(session: StoredSession | null) {
+  if (!session) {
+    localStorage.removeItem(STORAGE_KEY);
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+}
+
+export function portalPathFor(role: UserRole): string {
+  switch (role) {
+    case "ADMIN":
+      return "/admin";
+    case "CORPORATE":
+      return "/corporate";
+    case "BUYER":
+    case "SELLER":
+    default:
+      return "/app";
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<StoredSession | null>(null);
+  const [ready, setReady] = useState(false);
+
+  const applySession = useCallback((result: AuthResult) => {
+    const next: StoredSession = {
+      user: result.user,
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+    };
+    setSession(next);
+    saveStored(next);
+    return result.user;
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setSession(null);
+    saveStored(null);
+  }, []);
+
+  const refreshAccessToken = useCallback(async () => {
+    const current = loadStored();
+    if (!current?.refreshToken) {
+      clearSession();
+      return null;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: current.refreshToken }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        clearSession();
+        return null;
+      }
+      const data = json.data as AuthResult;
+      applySession(data);
+      return data.accessToken;
+    } catch {
+      clearSession();
+      return null;
+    }
+  }, [applySession, clearSession]);
+
+  useEffect(() => {
+    configureApiAuth({
+      getAccessToken: () => loadStored()?.accessToken ?? null,
+      refreshAccessToken,
+    });
+  }, [refreshAccessToken]);
+
+  useEffect(() => {
+    const stored = loadStored();
+    if (!stored) {
+      setReady(true);
+      return;
+    }
+    setSession(stored);
+    // Validate token; refresh if needed
+    (async () => {
+      try {
+        const me = await apiFetch<PublicUser>("/api/v1/auth/me");
+        setSession((prev) => (prev ? { ...prev, user: me } : prev));
+        saveStored({ ...stored, user: me });
+      } catch {
+        const token = await refreshAccessToken();
+        if (!token) clearSession();
+      } finally {
+        setReady(true);
+      }
+    })();
+  }, [clearSession, refreshAccessToken]);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const result = await apiFetch<AuthResult>(
+        "/api/v1/auth/login",
+        { method: "POST", body: JSON.stringify({ email, password }) },
+        { auth: false },
+      );
+      return applySession(result);
+    },
+    [applySession],
+  );
+
+  const register = useCallback(
+    async (input: {
+      email: string;
+      password: string;
+      role: Exclude<UserRole, "ADMIN">;
+      phone?: string;
+    }) => {
+      const result = await apiFetch<AuthResult>(
+        "/api/v1/auth/register",
+        { method: "POST", body: JSON.stringify(input) },
+        { auth: false },
+      );
+      return applySession(result);
+    },
+    [applySession],
+  );
+
+  const logout = useCallback(async () => {
+    const current = loadStored();
+    if (current?.refreshToken) {
+      try {
+        await apiFetch(
+          "/api/v1/auth/logout",
+          {
+            method: "POST",
+            body: JSON.stringify({ refreshToken: current.refreshToken }),
+          },
+          { auth: false },
+        );
+      } catch {
+        // still clear local session
+      }
+    }
+    clearSession();
+  }, [clearSession]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: session?.user ?? null,
+      accessToken: session?.accessToken ?? null,
+      ready,
+      login,
+      register,
+      logout,
+      portalPathFor,
+    }),
+    [session, ready, login, register, logout],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
+  return ctx;
+}

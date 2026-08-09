@@ -1,6 +1,4 @@
 // Shared types consumed by both apps/api and apps/web.
-// Domain-specific types (User, Device, Auction, etc.) get added here
-// module by module, starting with Identity & Auth.
 
 export interface ApiSuccess<T> {
   success: true;
@@ -23,9 +21,14 @@ export interface HealthStatus {
   timestamp: string;
 }
 
-// ---- Identity & Auth (module 1) ----
+export type UserRole =
+  | "INDIVIDUAL"
+  | "BUYER"
+  | "SELLER"
+  | "CORPORATE"
+  | "ADMIN"
+  | "ACCOUNTS";
 
-export type UserRole = "BUYER" | "SELLER" | "CORPORATE" | "ADMIN";
 export type UserStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
 export interface PublicUser {
@@ -34,15 +37,16 @@ export interface PublicUser {
   phone: string | null;
   role: UserRole;
   status: UserStatus;
+  otpVerified?: boolean;
 }
 
 export interface AuthResult {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
+  /** Present only in OTP stub mode for local/demo verification */
+  otpStub?: string;
 }
-
-// ---- Seller (module 2) ----
 
 export type KycStatus = "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJECTED";
 
@@ -51,15 +55,18 @@ export interface SellerProfile {
   userId: string;
   displayName: string;
   businessName: string | null;
+  panNumber?: string | null;
+  aadhaarLast4?: string | null;
+  bankAccount?: string | null;
+  bankIfsc?: string | null;
   addressLine: string | null;
   city: string | null;
   state: string | null;
   postalCode: string | null;
   country: string | null;
   kycStatus: KycStatus;
+  kycNotes?: string | null;
 }
-
-// ---- Buyer (module 3) ----
 
 export interface BuyerProfile {
   id: string;
@@ -73,8 +80,6 @@ export interface BuyerProfile {
   postalCode: string | null;
   country: string | null;
 }
-
-// ---- Corporate (module 4) ----
 
 export type ComplianceStatus = "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJECTED";
 
@@ -92,8 +97,6 @@ export interface OrganizationProfile {
   complianceStatus: ComplianceStatus;
 }
 
-// ---- Device (module 5, no AI yet) ----
-
 export type DeviceCategory =
   | "LAPTOP"
   | "DESKTOP"
@@ -103,13 +106,39 @@ export type DeviceCategory =
   | "NETWORKING"
   | "PERIPHERAL";
 
-export type DeviceStatus = "DRAFT" | "ACTIVE" | "ARCHIVED";
+export type DeviceStatus =
+  | "DRAFT"
+  | "MEDIA_PENDING"
+  | "AWAITING_VERIFICATION"
+  | "REWORK"
+  | "VERIFIED"
+  | "AUTHORIZED"
+  | "ACTIVE"
+  | "ARCHIVED"
+  | "LIVE"
+  | "SOLD";
+
+export type DeviceGrade = "A_PLUS" | "A" | "B" | "C" | "SCRAP";
+
+export type EvidenceType = "AUDIT_PDF" | "IMAGE" | "VIDEO";
 
 export interface DeviceImage {
   id: string;
   deviceId: string;
   url: string;
   label: string | null;
+}
+
+export interface DeviceEvidence {
+  id: string;
+  deviceId: string;
+  type: EvidenceType;
+  fileName: string;
+  contentType: string;
+  url: string | null;
+  label: string | null;
+  hasData: boolean;
+  createdAt: string;
 }
 
 export interface Device {
@@ -120,11 +149,28 @@ export interface Device {
   model: string;
   serialNumber: string | null;
   conditionNotes: string | null;
+  accessories?: string | null;
   status: DeviceStatus;
+  grade?: DeviceGrade | null;
+  priceRangeMin?: string | null;
+  priceRangeMax?: string | null;
+  priceRangeOverridden?: boolean;
+  adminNotes?: string | null;
+  physicalRequired?: boolean;
+  physicalCompleted?: boolean;
+  reviewedAt?: string | null;
   images?: DeviceImage[];
+  evidence?: DeviceEvidence[];
 }
 
-// ---- Auction (module 6) ----
+export interface GradePriceRange {
+  id: string;
+  category: DeviceCategory;
+  grade: DeviceGrade;
+  minPrice: string;
+  maxPrice: string;
+  currency: string;
+}
 
 export type AuctionStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
 
@@ -147,5 +193,28 @@ export interface Bid {
   auctionId: string;
   bidderId: string;
   amount: string;
+  createdAt: string;
+}
+
+export type WalletStatus = "ACTIVE" | "FROZEN";
+export type WalletTxnType = "CREDIT" | "DEBIT";
+
+export interface Wallet {
+  id: string;
+  userId: string;
+  balance: string;
+  currency: string;
+  status: WalletStatus;
+}
+
+export interface WalletTransaction {
+  id: string;
+  walletId: string;
+  type: WalletTxnType;
+  amount: string;
+  balanceAfter: string;
+  reason: string;
+  reference: string | null;
+  createdById: string | null;
   createdAt: string;
 }

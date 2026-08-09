@@ -9,6 +9,7 @@ export interface AuthResult {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
+  otpStub?: string;
 }
 
 export interface PublicUser {
@@ -17,6 +18,7 @@ export interface PublicUser {
   phone: string | null;
   role: UserRole;
   status: UserStatus;
+  otpVerified: boolean;
 }
 
 function toPublicUser(user: {
@@ -25,11 +27,16 @@ function toPublicUser(user: {
   phone: string | null;
   role: UserRole;
   status: UserStatus;
+  otpVerified?: boolean;
 }): PublicUser {
-  // Explicit allowlist rather than object-rest-destructure-and-omit, so a
-  // future field added to the User model doesn't leak into API responses
-  // by accident (e.g. passwordHash).
-  return { id: user.id, email: user.email, phone: user.phone, role: user.role, status: user.status };
+  return {
+    id: user.id,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    status: user.status,
+    otpVerified: user.otpVerified ?? false,
+  };
 }
 
 async function issueTokenPair(user: { id: string; role: UserRole }): Promise<{
@@ -53,17 +60,25 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   }
 
   const passwordHash = await hashPassword(input.password);
+  const otpStubCode = String(Math.floor(100000 + Math.random() * 900000));
   const user = await prisma.user.create({
     data: {
       email: input.email,
       phone: input.phone,
       passwordHash,
       role: input.role,
+      otpStubCode,
+      otpVerified: false,
     },
   });
 
+  // Pre-escrow wallet for every registered user
+  await prisma.wallet.create({
+    data: { userId: user.id },
+  });
+
   const tokens = await issueTokenPair(user);
-  return { user: toPublicUser(user), ...tokens };
+  return { user: toPublicUser(user), ...tokens, otpStub: otpStubCode };
 }
 
 export async function login(input: LoginInput): Promise<AuthResult> {

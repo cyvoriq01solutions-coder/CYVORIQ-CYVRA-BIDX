@@ -1,5 +1,10 @@
 # Deploying CYVRA BidX — Getting a Real, Permanent URL
 
+> **Updated system for production:** use **`DEPLOYMENT-SYSTEM.md`** as the
+> source of truth for GitHub → Render (API) + Neon (DB) → Netlify →
+> **https://www.cyvoriq.in**. Fill **`DEPLOYMENT-ANSWERS.md`** once wiring
+> is done. This older guide still explains the first-time account setup.
+
 Everything so far has run in Codespaces or locally — which means it only
 exists while you have a terminal open and both `dev:api` and `dev:web`
 running. This guide gets it onto the actual internet, at a fixed URL,
