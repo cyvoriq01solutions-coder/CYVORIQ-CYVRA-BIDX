@@ -1,15 +1,19 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { config as loadEnv } from "dotenv";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
-// This file lives at apps/api/prisma.config.ts. Two directories up is the
-// monorepo root, where the single .env file lives (see .env.example).
-// Resolved from this file's own location rather than process.cwd(), since
-// npm workspace scripts run with cwd set to apps/api, not the repo root -
-// a plain `dotenv/config` here would silently look in the wrong place.
+// apps/api/prisma.config.ts → repo root .env
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(__dirname, "../../.env") });
+
+// Prisma 7 requires a datasource URL at config-load time. `prisma generate`
+// does not need a live DB, but Render/CI must still provide a string.
+// Prefer DIRECT_URL (migrations), then DATABASE_URL, then a local placeholder.
+const datasourceUrl =
+  process.env.DIRECT_URL ||
+  process.env.DATABASE_URL ||
+  "postgresql://postgres:postgres@127.0.0.1:5432/postgres";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -17,11 +21,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    // Prisma 7 uses THIS url specifically for CLI operations (generate,
-    // migrate) - not the app's runtime connection. With a pooled provider
-    // (Neon, Supabase), this needs to be the DIRECT/unpooled connection
-    // string, not the pooled one apps/api/src/db.ts uses at runtime.
-    // See DIRECT_URL vs DATABASE_URL in .env.example.
-    url: env("DIRECT_URL"),
+    url: datasourceUrl,
   },
 });
