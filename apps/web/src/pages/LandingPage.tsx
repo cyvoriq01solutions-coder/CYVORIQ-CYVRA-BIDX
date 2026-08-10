@@ -119,7 +119,7 @@ export function LandingPage() {
         <div className="landing__container">
           <p className="landing__kicker">Portals</p>
           <h2 className="landing__section-heading">Built for every side of the lifecycle</h2>
-          <div className="landing__split">
+          <div className="landing__split landing__split--two">
             <div>
               <h3>Home / Individual</h3>
               <p>
@@ -135,14 +135,6 @@ export function LandingPage() {
                 continue expanding after Phase 1.
               </p>
               <Link to="/register?type=enterprise">Register enterprise →</Link>
-            </div>
-            <div>
-              <h3>Admin &amp; Accounts</h3>
-              <p>
-                Ops teams approve KYC, remotely verify devices, and manage pre-escrow wallets via
-                CYVORIQ Accounts.
-              </p>
-              <Link to="/login">Sign in to your portal →</Link>
             </div>
           </div>
         </div>
@@ -191,7 +183,12 @@ export function LandingPage() {
               <span>Portal: CYVRA BidX · India</span>
             </div>
           </div>
-          <span>{new Date().getFullYear()}</span>
+          <div className="landing__footer-right">
+            <span>{new Date().getFullYear()}</span>
+            <Link to="/admin/login" className="landing__admin-btn">
+              Admin
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

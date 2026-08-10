@@ -6,9 +6,11 @@ import { useAuth, portalPathFor } from "./AuthContext.js";
 export function RequireAuth({
   roles,
   children,
+  loginPath = "/login",
 }: {
   roles?: UserRole[];
   children: ReactNode;
+  loginPath?: string;
 }) {
   const { user, ready } = useAuth();
   const location = useLocation();
@@ -22,11 +24,11 @@ export function RequireAuth({
   }
 
   if (!user) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to={loginPath} replace state={{ from: location.pathname }} />;
   }
 
   if (roles && !roles.includes(user.role)) {
-    return <Navigate to={portalPathFor(user.role)} replace />;
+    return <Navigate to={portalPathFor(user.role, user.adminKind)} replace />;
   }
 
   return <>{children}</>;
@@ -42,7 +44,7 @@ export function RedirectIfAuthed({ children }: { children: ReactNode }) {
     );
   }
   if (user) {
-    return <Navigate to={portalPathFor(user.role)} replace />;
+    return <Navigate to={portalPathFor(user.role, user.adminKind)} replace />;
   }
   return <>{children}</>;
 }

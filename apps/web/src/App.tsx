@@ -5,7 +5,6 @@ import {
   AdminPortalLayout,
   CorporatePortalLayout,
   HomePortalLayout,
-  PortalLayout,
 } from "./layouts/PortalLayout.js";
 import { ConsolePage } from "./pages/ConsolePage.js";
 import { LandingPage } from "./pages/LandingPage.js";
@@ -31,19 +30,12 @@ import {
   AdminDashboard,
   AdminKycPage,
   AdminMarketplacePage,
+  AdminReportsPage,
+  AdminStaffPage,
   AdminVerificationPage,
+  AdminWalletsPage,
 } from "./pages/admin/AdminPages.js";
-import { AccountsDashboard } from "./pages/accounts/AccountsPages.js";
-
-function AccountsPortalLayout() {
-  return (
-    <PortalLayout
-      brand="CYVORIQ Accounts"
-      basePath="/accounts"
-      links={[{ to: "/accounts", label: "Wallets", end: true }]}
-    />
-  );
-}
+import { AdminLoginPage, AdminRegisterPage } from "./pages/admin/AdminAuthPages.js";
 
 export function App() {
   return (
@@ -64,6 +56,23 @@ export function App() {
             element={
               <RedirectIfAuthed>
                 <RegisterPage />
+              </RedirectIfAuthed>
+            }
+          />
+
+          <Route
+            path="/admin/login"
+            element={
+              <RedirectIfAuthed>
+                <AdminLoginPage />
+              </RedirectIfAuthed>
+            }
+          />
+          <Route
+            path="/admin/register"
+            element={
+              <RedirectIfAuthed>
+                <AdminRegisterPage />
               </RedirectIfAuthed>
             }
           />
@@ -102,29 +111,22 @@ export function App() {
           <Route
             path="/admin"
             element={
-              <RequireAuth roles={["ADMIN"]}>
+              <RequireAuth roles={["ADMIN", "ACCOUNTS"]} loginPath="/admin/login">
                 <AdminPortalLayout />
               </RequireAuth>
             }
           >
             <Route index element={<AdminDashboard />} />
+            <Route path="staff" element={<AdminStaffPage />} />
             <Route path="kyc" element={<AdminKycPage />} />
             <Route path="verification" element={<AdminVerificationPage />} />
             <Route path="compliance" element={<AdminCompliancePage />} />
             <Route path="marketplace" element={<AdminMarketplacePage />} />
+            <Route path="wallets" element={<AdminWalletsPage />} />
+            <Route path="reports" element={<AdminReportsPage />} />
           </Route>
 
-          <Route
-            path="/accounts"
-            element={
-              <RequireAuth roles={["ACCOUNTS", "ADMIN"]}>
-                <AccountsPortalLayout />
-              </RequireAuth>
-            }
-          >
-            <Route index element={<AccountsDashboard />} />
-          </Route>
-
+          <Route path="/accounts" element={<Navigate to="/admin" replace />} />
           <Route path="/console" element={<ConsolePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

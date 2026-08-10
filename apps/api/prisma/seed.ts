@@ -78,6 +78,18 @@ async function main() {
     }
   }
   console.log(`Seeded ${count} grade price ranges.`);
+
+  for (const row of [
+    { email: "ceo@cyvoriq.com", adminKind: "SUPER" as const, notes: "Bootstrap super admin" },
+    { email: "techadmin@cyvoriq.com", adminKind: "TECH" as const, notes: "Tech approvals desk" },
+  ]) {
+    await prisma.adminAllowlist.upsert({
+      where: { email: row.email },
+      create: row,
+      update: { adminKind: row.adminKind, notes: row.notes },
+    });
+  }
+  console.log("Ensured admin allowlist for ceo@cyvoriq.com and techadmin@cyvoriq.com");
 }
 
 main()

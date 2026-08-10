@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Self-registration: Individual (Home/SOHO) or Corporate. Admin/Accounts are provisioned separately.
+// Self-registration: Individual (Home/SOHO) or Corporate. Admin/Accounts via /admin/register only.
 export const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8, "Password must be at least 8 characters"),
@@ -8,6 +8,12 @@ export const registerSchema = z.object({
   phone: z.string().min(6).optional(),
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const registerAdminSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+export type RegisterAdminInput = z.infer<typeof registerAdminSchema>;
 
 export const loginSchema = z.object({
   email: z.string().email(),
@@ -24,3 +30,10 @@ export const verifyOtpStubSchema = z.object({
   code: z.string().min(4).max(8),
 });
 export type VerifyOtpStubInput = z.infer<typeof verifyOtpStubSchema>;
+
+export const adminAllowlistSchema = z.object({
+  email: z.string().email(),
+  adminKind: z.enum(["SUPER", "TECH", "ACCOUNTS"]),
+  notes: z.string().max(500).optional(),
+});
+export type AdminAllowlistInput = z.infer<typeof adminAllowlistSchema>;
