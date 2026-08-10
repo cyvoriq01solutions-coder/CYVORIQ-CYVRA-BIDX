@@ -12,6 +12,7 @@ import { deviceRouter } from "./modules/device/device.routes.js";
 import { pricingRouter } from "./modules/pricing/pricing.routes.js";
 import { sellerRouter } from "./modules/seller/seller.routes.js";
 import { walletRouter } from "./modules/wallet/wallet.routes.js";
+import { adminOpsRouter } from "./modules/admin/admin.routes.js";
 import { healthRouter } from "./routes/health.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,11 +55,12 @@ app.use("/api/v1/devices", deviceRouter);
 app.use("/api/v1/auctions", auctionRouter);
 app.use("/api/v1/pricing", pricingRouter);
 app.use("/api/v1/wallets", walletRouter);
+app.use("/api/v1/admin", adminOpsRouter);
 
 app.get("/", (_req, res) => {
   res.json({
     message: "CYVRA BidX API",
-    version: "0.2.0",
+    version: "0.3.0",
     modules: [
       "auth",
       "seller",
@@ -68,6 +70,7 @@ app.get("/", (_req, res) => {
       "auctions",
       "pricing",
       "wallets",
+      "admin",
     ],
   });
 });

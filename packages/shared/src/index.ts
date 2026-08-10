@@ -29,6 +29,8 @@ export type UserRole =
   | "ADMIN"
   | "ACCOUNTS";
 
+export type AdminKind = "SUPER" | "TECH" | "ACCOUNTS";
+
 export type UserStatus = "PENDING" | "ACTIVE" | "SUSPENDED" | "ARCHIVED";
 
 export interface PublicUser {
@@ -36,6 +38,7 @@ export interface PublicUser {
   email: string;
   phone: string | null;
   role: UserRole;
+  adminKind?: AdminKind | null;
   status: UserStatus;
   otpVerified?: boolean;
 }

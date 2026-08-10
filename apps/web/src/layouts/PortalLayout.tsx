@@ -1,5 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.js";
+import { useAdminNavLinks } from "../pages/admin/AdminPages.js";
+import "../admin.css";
 
 export function PortalLayout({
   brand,
@@ -84,17 +86,47 @@ export function CorporatePortalLayout() {
 }
 
 export function AdminPortalLayout() {
+  const { user, logout } = useAuth();
+  const links = useAdminNavLinks();
+
   return (
-    <PortalLayout
-      brand="Admin"
-      basePath="/admin"
-      links={[
-        { to: "/admin", label: "Overview", end: true },
-        { to: "/admin/kyc", label: "Seller KYC" },
-        { to: "/admin/verification", label: "Verification" },
-        { to: "/admin/compliance", label: "Compliance" },
-        { to: "/admin/marketplace", label: "Marketplace" },
-      ]}
-    />
+    <div className="admin-shell">
+      <div className="admin-shell__frame">
+        <header className="admin-top">
+          <div className="admin-top__inner">
+            <Link to="/admin" className="admin-brand">
+              <img src="/logo.png" alt="CYVORIQ" />
+              <span>
+                CYVRA BidX Admin
+                <em>
+                  {user?.adminKind ?? user?.role} · CYVORIQ SOLUTIONS PVT LTD
+                </em>
+              </span>
+            </Link>
+            <nav className="admin-nav">
+              {links.map((link) => (
+                <NavLink
+                  key={link.to}
+                  to={link.to}
+                  end={link.end}
+                  className={({ isActive }) => (isActive ? "is-active" : undefined)}
+                >
+                  {link.label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="admin-user">
+              <span>{user?.email}</span>
+              <button type="button" className="admin-btn admin-btn--ghost" onClick={() => void logout()}>
+                Sign out
+              </button>
+            </div>
+          </div>
+        </header>
+        <main className="admin-main">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   );
 }

@@ -4,6 +4,7 @@ import * as authService from "./auth.service.js";
 import {
   loginSchema,
   refreshSchema,
+  registerAdminSchema,
   registerSchema,
   verifyOtpStubSchema,
 } from "./auth.validation.js";
@@ -32,10 +33,31 @@ authRouter.post("/register", authAttemptLimiter, async (req, res, next) => {
   }
 });
 
+authRouter.post("/admin/register", authAttemptLimiter, async (req, res, next) => {
+  try {
+    const input = registerAdminSchema.parse(req.body);
+    const result = await authService.registerAdmin(input);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post("/login", authAttemptLimiter, async (req, res, next) => {
   try {
     const input = loginSchema.parse(req.body);
-    const result = await authService.login(input);
+    const staffPortal = Boolean(req.query.staff) || Boolean(req.body?.staffPortal);
+    const result = await authService.login(input, { staffPortal });
+    res.status(200).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post("/admin/login", authAttemptLimiter, async (req, res, next) => {
+  try {
+    const input = loginSchema.parse(req.body);
+    const result = await authService.login(input, { staffPortal: true });
     res.status(200).json({ success: true, data: result });
   } catch (err) {
     next(err);

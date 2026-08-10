@@ -25,16 +25,18 @@ interface AuthContextValue {
   ready: boolean;
   lastOtpStub: string | null;
   login: (email: string, password: string) => Promise<PublicUser>;
+  loginAdmin: (email: string, password: string) => Promise<PublicUser>;
   register: (input: {
     email: string;
     password: string;
     role: "INDIVIDUAL" | "BUYER" | "SELLER" | "CORPORATE";
     phone?: string;
   }) => Promise<AuthResult>;
+  registerAdmin: (email: string, password: string) => Promise<AuthResult>;
   verifyOtp: (code: string) => Promise<PublicUser>;
   refreshMe: () => Promise<PublicUser | null>;
   logout: () => Promise<void>;
-  portalPathFor: (role: UserRole) => string;
+  portalPathFor: (role: UserRole, adminKind?: string | null) => string;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -57,12 +59,11 @@ function saveStored(session: StoredSession | null) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
 }
 
-export function portalPathFor(role: UserRole): string {
+export function portalPathFor(role: UserRole, _adminKind?: string | null): string {
   switch (role) {
     case "ADMIN":
-      return "/admin";
     case "ACCOUNTS":
-      return "/accounts";
+      return "/admin";
     case "CORPORATE":
       return "/corporate";
     case "INDIVIDUAL":
@@ -168,6 +169,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applySession],
   );
 
+  const loginAdmin = useCallback(
+    async (email: string, password: string) => {
+      const result = await apiFetch<AuthResult>(
+        "/api/v1/auth/admin/login",
+        { method: "POST", body: JSON.stringify({ email, password }) },
+        { auth: false },
+      );
+      return applySession(result);
+    },
+    [applySession],
+  );
+
   const register = useCallback(
     async (input: {
       email: string;
@@ -178,6 +191,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const result = await apiFetch<AuthResult>(
         "/api/v1/auth/register",
         { method: "POST", body: JSON.stringify(input) },
+        { auth: false },
+      );
+      applySession(result);
+      return result;
+    },
+    [applySession],
+  );
+
+  const registerAdmin = useCallback(
+    async (email: string, password: string) => {
+      const result = await apiFetch<AuthResult>(
+        "/api/v1/auth/admin/register",
+        { method: "POST", body: JSON.stringify({ email, password }) },
         { auth: false },
       );
       applySession(result);
@@ -243,13 +269,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ready,
       lastOtpStub,
       login,
+      loginAdmin,
       register,
+      registerAdmin,
       verifyOtp,
       refreshMe,
       logout,
       portalPathFor,
     }),
-    [session, ready, lastOtpStub, login, register, verifyOtp, refreshMe, logout],
+    [
+      session,
+      ready,
+      lastOtpStub,
+      login,
+      loginAdmin,
+      register,
+      registerAdmin,
+      verifyOtp,
+      refreshMe,
+      logout,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

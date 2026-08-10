@@ -1,9 +1,12 @@
-import type { UserRole, UserStatus } from "../../generated/prisma/client.js";
+import type { AdminKind, UserRole, UserStatus } from "../../generated/prisma/client.js";
 import { prisma } from "../../db.js";
 import { AuthErrors } from "./auth.errors.js";
 import { hashPassword, verifyPassword } from "./password.js";
-import type { LoginInput, RegisterInput } from "./auth.validation.js";
+import type { LoginInput, RegisterAdminInput, RegisterInput } from "./auth.validation.js";
 import { generateRefreshToken, hashRefreshToken, signAccessToken } from "./tokens.js";
+
+const STAFF_DOMAINS = ["cyvoriq.in", "cyvoriq.com"];
+const SUPER_BOOTSTRAP_EMAIL = "ceo@cyvoriq.com";
 
 export interface AuthResult {
   user: PublicUser;
@@ -17,8 +20,18 @@ export interface PublicUser {
   email: string;
   phone: string | null;
   role: UserRole;
+  adminKind: AdminKind | null;
   status: UserStatus;
   otpVerified: boolean;
+}
+
+function isStaffDomain(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase() ?? "";
+  return STAFF_DOMAINS.includes(domain);
+}
+
+function roleForAdminKind(kind: AdminKind): UserRole {
+  return kind === "ACCOUNTS" ? "ACCOUNTS" : "ADMIN";
 }
 
 function toPublicUser(user: {
@@ -26,6 +39,7 @@ function toPublicUser(user: {
   email: string;
   phone: string | null;
   role: UserRole;
+  adminKind?: AdminKind | null;
   status: UserStatus;
   otpVerified?: boolean;
 }): PublicUser {
@@ -34,6 +48,7 @@ function toPublicUser(user: {
     email: user.email,
     phone: user.phone,
     role: user.role,
+    adminKind: user.adminKind ?? null,
     status: user.status,
     otpVerified: user.otpVerified ?? false,
   };
@@ -54,7 +69,12 @@ async function issueTokenPair(user: { id: string; role: UserRole }): Promise<{
 }
 
 export async function register(input: RegisterInput): Promise<AuthResult> {
-  const existing = await prisma.user.findUnique({ where: { email: input.email } });
+  const email = input.email.trim().toLowerCase();
+  if (isStaffDomain(email)) {
+    throw AuthErrors.useAdminPortal();
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     throw AuthErrors.emailTaken();
   }
@@ -63,7 +83,7 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   const otpStubCode = String(Math.floor(100000 + Math.random() * 900000));
   const user = await prisma.user.create({
     data: {
-      email: input.email,
+      email,
       phone: input.phone,
       passwordHash,
       role: input.role,
@@ -72,7 +92,6 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
     },
   });
 
-  // Pre-escrow wallet for every registered user
   await prisma.wallet.create({
     data: { userId: user.id },
   });
@@ -81,11 +100,65 @@ export async function register(input: RegisterInput): Promise<AuthResult> {
   return { user: toPublicUser(user), ...tokens, otpStub: otpStubCode };
 }
 
-export async function login(input: LoginInput): Promise<AuthResult> {
-  const user = await prisma.user.findUnique({ where: { email: input.email } });
+export async function registerAdmin(input: RegisterAdminInput): Promise<AuthResult> {
+  const email = input.email.trim().toLowerCase();
+  if (!isStaffDomain(email)) {
+    throw AuthErrors.adminDomainRequired();
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    throw AuthErrors.emailTaken();
+  }
+
+  let allow = await prisma.adminAllowlist.findUnique({ where: { email } });
+
+  // First-time bootstrap: ceo@cyvoriq.com may self-register as SUPER if allowlist missing.
+  if (!allow && email === SUPER_BOOTSTRAP_EMAIL) {
+    allow = await prisma.adminAllowlist.upsert({
+      where: { email },
+      create: {
+        email,
+        adminKind: "SUPER",
+        notes: "Auto-bootstrap super admin",
+      },
+      update: {},
+    });
+  }
+
+  if (!allow) {
+    throw AuthErrors.adminNotAuthorized();
+  }
+  if (allow.claimedAt) {
+    throw AuthErrors.emailTaken();
+  }
+
+  const passwordHash = await hashPassword(input.password);
+  const role = roleForAdminKind(allow.adminKind);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      passwordHash,
+      role,
+      adminKind: allow.adminKind,
+      otpVerified: true,
+    },
+  });
+
+  await prisma.wallet.create({ data: { userId: user.id } });
+  await prisma.adminAllowlist.update({
+    where: { email },
+    data: { claimedAt: new Date() },
+  });
+
+  const tokens = await issueTokenPair(user);
+  return { user: toPublicUser(user), ...tokens };
+}
+
+export async function login(input: LoginInput, opts?: { staffPortal?: boolean }): Promise<AuthResult> {
+  const email = input.email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
   if (!user) {
-    // Deliberately identical error to "wrong password" - do not reveal
-    // whether an email is registered.
     throw AuthErrors.invalidCredentials();
   }
 
@@ -96,6 +169,14 @@ export async function login(input: LoginInput): Promise<AuthResult> {
 
   if (user.status === "SUSPENDED" || user.status === "ARCHIVED") {
     throw AuthErrors.accountNotActive(user.status);
+  }
+
+  const isStaff = user.role === "ADMIN" || user.role === "ACCOUNTS";
+  if (opts?.staffPortal) {
+    if (!isStaff) throw AuthErrors.usePublicPortal();
+    if (!isStaffDomain(email)) throw AuthErrors.adminDomainRequired();
+  } else if (isStaff) {
+    throw AuthErrors.useAdminPortal();
   }
 
   const tokens = await issueTokenPair(user);
@@ -113,9 +194,6 @@ export async function refresh(rawToken: string): Promise<AuthResult> {
     throw AuthErrors.invalidRefreshToken();
   }
 
-  // Rotate: revoke the presented token and issue a brand new pair. This
-  // means a stolen-then-reused refresh token gets detected as invalid the
-  // moment the legitimate client rotates it.
   await prisma.refreshToken.update({
     where: { id: stored.id },
     data: { revokedAt: new Date() },
@@ -143,7 +221,6 @@ export async function verifyOtpStub(userId: string, code: string): Promise<Publi
   if (user.otpVerified) {
     return toPublicUser(user);
   }
-  // Phase 1 stub: accept the issued code OR universal demo code 000000
   if (code !== user.otpStubCode && code !== "000000") {
     throw AuthErrors.invalidOtp();
   }

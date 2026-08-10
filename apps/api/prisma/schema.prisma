@@ -92,12 +92,20 @@ enum WalletTxnType {
   DEBIT
 }
 
+/// Staff desk type for ADMIN / ACCOUNTS portal users.
+enum AdminKind {
+  SUPER
+  TECH
+  ACCOUNTS
+}
+
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
   phone        String?    @unique
   passwordHash String
   role         UserRole
+  adminKind    AdminKind?
   status       UserStatus @default(ACTIVE)
   otpStubCode  String?
   otpVerified  Boolean    @default(false)
@@ -113,8 +121,24 @@ model User {
   bids          Bid[]
   wallet        Wallet?
   reviewedDevices Device[] @relation("DeviceReviewedBy")
+  allowlistCreated AdminAllowlist[] @relation("AllowlistCreatedBy")
 
   @@map("users")
+}
+
+/// Super-admin authorized staff emails (@cyvoriq.in / @cyvoriq.com only).
+model AdminAllowlist {
+  id          String    @id @default(uuid())
+  email       String    @unique
+  adminKind   AdminKind
+  notes       String?
+  createdById String?
+  createdBy   User?     @relation("AllowlistCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  claimedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("admin_allowlist")
 }
 
 model RefreshToken {
