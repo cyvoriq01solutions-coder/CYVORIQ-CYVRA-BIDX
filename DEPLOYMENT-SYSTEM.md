@@ -80,7 +80,7 @@ Use this as a fill-in form. Send answers back so the agent can verify.
 |---|---|
 | Runtime | Node |
 | Branch | `main` |
-| Build Command | `npm install; npm run build` |
+| Build Command | `npm install --include=dev --no-audit --no-fund; npm run build` |
 | Start Command | `npm start` |
 | Auto-Deploy | **Yes** (On Commit) |
 

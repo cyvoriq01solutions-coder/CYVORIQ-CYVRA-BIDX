@@ -75,7 +75,7 @@ Why delete: the current service wakes but never becomes healthy (1hr loading = c
 | Region | Same region family as Neon if possible |
 | Branch | **`main`** |
 | Runtime | **Node** |
-| Build Command | `npm install; npm run build` |
+| Build Command | `npm install --include=dev --no-audit --no-fund; npm run build` |
 | Start Command | `npm start` |
 | Instance type | Free (or Starter if you want no sleep) |
 | Auto-Deploy | **On Commit** |

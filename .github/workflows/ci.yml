@@ -41,4 +41,4 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
           DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
           VITE_API_URL: https://example.com
-        run: npm run build
+        run: npm run build:all
