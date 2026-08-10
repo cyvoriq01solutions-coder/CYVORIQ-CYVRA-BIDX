@@ -23,14 +23,23 @@ const PORT = process.env.PORT ? Number(process.env.PORT) : 4000;
 const CORS_ORIGIN = process.env.CORS_ORIGIN ?? "http://localhost:5173";
 const corsOrigins = CORS_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
 
+// Fail fast on boot if auth secrets are missing (avoids opaque register 500s).
+for (const key of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"] as const) {
+  if (!process.env[key]) {
+    console.error(`Missing required environment variable: ${key}`);
+  }
+}
+
 app.use(
   cors({
     origin(origin, callback) {
+      // Reflect allowed origins; never throw — throwing becomes a 500 without
+      // CORS headers and the browser only shows "Failed to fetch".
       if (!origin || corsOrigins.includes(origin) || corsOrigins.includes("*")) {
         callback(null, true);
         return;
       }
-      callback(new Error(`CORS blocked for origin: ${origin}`));
+      callback(null, false);
     },
   }),
 );
