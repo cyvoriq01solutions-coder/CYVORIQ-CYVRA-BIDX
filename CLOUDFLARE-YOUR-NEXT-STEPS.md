@@ -1,5 +1,7 @@
 # Your next steps (Cloudflare cutover) — beginner checklist
 
+**Full fresh setup (recommended now):** [`docs/CLOUDFLARE-FRESH-SETUP.md`](./docs/CLOUDFLARE-FRESH-SETUP.md)
+
 You do **dashboard work**. Wrangler config lives at **`apps/web/wrangler.jsonc`** (monorepo).
 Follow these steps **in order**. Do not skip.
 
