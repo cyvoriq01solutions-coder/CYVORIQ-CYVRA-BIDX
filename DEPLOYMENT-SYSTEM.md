@@ -4,10 +4,13 @@
 
 | Layer | Platform | Live target |
 |---|---|---|
-| Frontend (SPA) | **Netlify** | **https://www.cyvoriq.in** |
-| API | **Render** | your Render service URL (e.g. `https://….onrender.com`) |
+| Frontend (SPA) | **Cloudflare Workers** (assets) | **https://cyvoriq.in** / **www** |
+| API | **Render** | `https://cyvra-auction.onrender.com` |
 | Database | **Neon** | Postgres (pooled + direct URLs) |
 | Source of truth | **GitHub** | `cyvoriq01solutions-coder/Cyvra-auction-` |
+
+**Cutover guide (beginner):** `CLOUDFLARE-YOUR-NEXT-STEPS.md`  
+**Full migration plan:** `CLOUDFLARE-FRONTEND-MIGRATION-PLAN.md`
 
 This document is the **operating system** for deploys. Follow it once to wire accounts, then every normal change is: commit → push → auto update.
 
@@ -22,11 +25,11 @@ This document is the **operating system** for deploys. Follow it once to wire ac
            ▼
        GitHub (main)
            │
-           ├──► Netlify build (netlify.toml)
+           ├──► Cloudflare Workers Builds (wrangler.jsonc)
            │       npm install
            │       npm run build --workspace=apps/web
-           │       publish apps/web/dist
-           │       custom domain: www.cyvoriq.in
+           │       npx wrangler deploy  →  apps/web/dist (SPA)
+           │       custom domain: cyvoriq.in / www.cyvoriq.in
            │
            └──► Render build (Web Service)
                    npm install
@@ -119,42 +122,45 @@ npm run db:migrate:deploy --workspace=apps/api
 | `/health` returns OK? | Yes / No |
 | `/health/db` returns OK? | Yes / No |
 
-### D. Netlify (frontend → www.cyvoriq.in)
+### D. Cloudflare Workers (frontend → cyvoriq.in)
 
-1. [app.netlify.com](https://app.netlify.com) → **Add new site → Import an existing project** → this GitHub repo  
-   **or** open the existing site already serving cyvoriq.in.
-2. Build settings are in `netlify.toml` (do not fight them in the UI):
+**Beginner walkthrough:** `CLOUDFLARE-YOUR-NEXT-STEPS.md`
+
+1. Cloudflare dashboard → Workers & Pages → Worker **`cyvoriq-web`** (name must match `wrangler.jsonc`).
+2. Connect GitHub repo; production branch **`main`**.
+3. Build settings:
 
 | Setting | Value |
 |---|---|
 | Build command | `npm install && npm run build --workspace=apps/web` |
-| Publish directory | `apps/web/dist` |
-| Production branch | `main` |
+| Deploy command | `npx wrangler deploy` |
+| Non-production | `npx wrangler versions upload` |
+| Root directory | `/` (repo root) |
 
-3. Environment variable:
+4. Build variable:
 
 | Key | Value |
 |---|---|
-| `VITE_API_URL` | your Render API URL from §C (no trailing slash) |
+| `VITE_API_URL` | `https://cyvra-auction.onrender.com` (no trailing slash) |
 
-4. Domain:
-
-- Site → **Domain management** → add `www.cyvoriq.in` (and optionally `cyvoriq.in` → redirect to `www`)
-- Point DNS (wherever the domain is registered) as Netlify instructs:
-  - usually a **CNAME** `www` → `<site>.netlify.app`
-  - or Netlify DNS nameservers
-- Wait for HTTPS certificate = **Issued**
-
-5. Confirm **Deploys from Git** = enabled for `main`.
+5. Custom domains: `cyvoriq.in` and/or `www.cyvoriq.in` → Active + HTTPS.
+6. After live smoke test (register/login), disable/delete the old **Netlify** site.
 
 **Fill in:**
 
 | Item | Your value |
 |---|---|
-| Netlify site name / ID | ________________ |
-| Netlify default URL | `https://________________.netlify.app` |
-| Custom domain live? | `www.cyvoriq.in` Yes / No |
-| `VITE_API_URL` set? | Yes / No (value: ________________) |
+| Worker name | `cyvoriq-web` |
+| First build SUCCESS? | Yes / No |
+| `VITE_API_URL` set? | Yes / No |
+| Custom domain Active? | Yes / No |
+| Test register OK? | Yes / No |
+
+---
+
+### D-legacy. Netlify (do not use for new deploys)
+
+`netlify.toml` remains only as rollback until Cloudflare is verified. Then delete it.
 | Production branch | `main`? Yes / No |
 
 ### E. Close the CORS loop

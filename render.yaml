@@ -27,7 +27,8 @@ services:
       # Set manually to Neon direct (non-pooler) URL — required for Prisma migrate
       - key: DIRECT_URL
         sync: false
-      # Must be https://www.cyvoriq.in once Netlify custom domain is live
+      # Must include live Cloudflare hosts, e.g.
+      # https://cyvoriq.in,https://www.cyvoriq.in
       - key: CORS_ORIGIN
         sync: false
       - key: JWT_ACCESS_SECRET

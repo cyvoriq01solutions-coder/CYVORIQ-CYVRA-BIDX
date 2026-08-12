@@ -13,14 +13,18 @@
 - Auto-deploy from main? Yes / No
 - CORS_ORIGIN currently: ____________________
 
-## Netlify (www.cyvoriq.in)
-- Site name / ID: ____________________
-- Linked to this GitHub repo? Yes / No
-- www.cyvoriq.in connected + HTTPS? Yes / No
-- VITE_API_URL value: ____________________
+## Cloudflare Workers (frontend → cyvoriq.in)
+- Worker name is `cyvoriq-web`? Yes / No
+- GitHub connected + build SUCCESS? Yes / No
+- VITE_API_URL build var: ____________________
+- Custom domain Active? cyvoriq.in / www ? ____________________
+- Test register + login OK? Yes / No
+
+## Netlify (legacy — disable after Cloudflare OK)
+- Auto-publish stopped / site deleted? Yes / No
 
 ## DNS
-- Domain registrar / DNS host: ____________________
+- Domain on Cloudflare already? Yes / No (stated Yes)
 
 ## Ready for portal development after deploy system confirmed?
 - Yes / Not yet (what is missing): ____________________
