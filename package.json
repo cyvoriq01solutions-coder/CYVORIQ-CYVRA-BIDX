@@ -15,8 +15,8 @@
     "build": "npm run build:api",
     "build:all": "npm run build:api && npm run build:web",
     "start": "npm run start --workspace=apps/api",
-    "deploy:web": "npm run build:web && wrangler deploy",
-    "cf:preview": "npm run build:web && wrangler versions upload",
+    "deploy:web": "npm run build:web && npm run deploy --workspace=apps/web",
+    "cf:preview": "npm run build:web && npm run cf:preview --workspace=apps/web",
     "db:generate": "npm run db:generate --workspace=apps/api",
     "db:migrate": "npm run db:migrate --workspace=apps/api",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace=apps/api",
@@ -24,9 +24,6 @@
     "db:seed": "npm run db:seed --workspace=apps/api",
     "lint": "npm run lint --workspace=apps/api && npm run lint --workspace=apps/web",
     "typecheck": "npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web"
-  },
-  "devDependencies": {
-    "wrangler": "^4.28.0"
   },
   "engines": {
     "node": ">=20"

@@ -1,7 +1,9 @@
 # Your next steps (Cloudflare cutover) — beginner checklist
 
-You do **dashboard work**. The repo already has the code config (`wrangler.jsonc`).
+You do **dashboard work**. Wrangler config lives at **`apps/web/wrangler.jsonc`** (monorepo).
 Follow these steps **in order**. Do not skip.
+
+If deploy failed with “root of a workspace”, jump to **`docs/CLOUDFLARE-MONOREPO-FIX.md`**.
 
 **Your Cloudflare home:**  
 https://dash.cloudflare.com/0351f92a50425a40f695976175c7d3a6/home
@@ -50,7 +52,7 @@ Without this, the site loads but **Create account / login shows “Failed to fet
 2. Go to **Workers & Pages**.
 3. Click **Create** → choose **Worker** (or open existing if you already created one for cyvoriq).
 4. Name it exactly: **`cyvoriq-web`**  
-   (must match `name` in `wrangler.jsonc` in the repo).
+   (must match `name` in `apps/web/wrangler.jsonc`).
 
 If you already created a **Pages** project earlier: you can either  
 - connect this same Git repo as a **Worker with assets** (preferred — matches our config), or  
@@ -68,10 +70,15 @@ On the Worker → **Settings** → **Build** (or **Builds**):
 | Git account | Your GitHub (authorize Cloudflare if asked) |
 | Repository | `cyvoriq01solutions-coder/Cyvra-auction-` |
 | Production branch | `main` |
-| Root directory | leave empty / `/` (repo root) |
-| Build command | `npm install && npm run build --workspace=apps/web` |
-| Deploy command | `npx wrangler deploy` |
+| **Root directory** | **`apps/web`** (required — this is a monorepo) |
+| **Build command** | `cd ../.. && npm install && npm run build --workspace=apps/web` |
+| **Deploy command** | `npx wrangler deploy` |
 | Non-production deploy | `npx wrangler versions upload` |
+
+**Important:** spelling is `wrangler` (not `wranger`).  
+Config file path in repo: `apps/web/wrangler.jsonc`.
+
+If you already hit the “root of a workspace” error, see **`docs/CLOUDFLARE-MONOREPO-FIX.md`**, change Root directory to `apps/web`, Save, then **Retry** the failed deployment.
 
 Save.
 
