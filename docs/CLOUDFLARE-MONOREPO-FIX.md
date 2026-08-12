@@ -21,7 +21,7 @@ Merge the PR that moves `wrangler.jsonc` into `apps/web` (or wait until the agen
 ### 2. Open your Worker
 
 1. Go to https://dash.cloudflare.com/0351f92a50425a40f695976175c7d3a6/workers-and-pages  
-2. Open the Worker you just created (name may be `cyvoriq-web` or whatever Cloudflare named it).
+2. Open the Worker you just created (name should be `cyvra-auction`).
 
 ### 3. Edit Build settings
 

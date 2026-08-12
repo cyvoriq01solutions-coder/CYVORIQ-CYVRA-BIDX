@@ -126,7 +126,7 @@ npm run db:migrate:deploy --workspace=apps/api
 
 **Beginner walkthrough:** `CLOUDFLARE-YOUR-NEXT-STEPS.md`
 
-1. Cloudflare dashboard → Workers & Pages → Worker **`cyvoriq-web`** (name must match `wrangler.jsonc`).
+1. Cloudflare dashboard → Workers & Pages → Worker **`cyvra-auction`** (name must match `wrangler.jsonc`).
 2. Connect GitHub repo; production branch **`main`**.
 3. Build settings:
 
@@ -150,7 +150,7 @@ npm run db:migrate:deploy --workspace=apps/api
 
 | Item | Your value |
 |---|---|
-| Worker name | `cyvoriq-web` |
+| Worker name | `cyvra-auction` |
 | First build SUCCESS? | Yes / No |
 | `VITE_API_URL` set? | Yes / No |
 | Custom domain Active? | Yes / No |

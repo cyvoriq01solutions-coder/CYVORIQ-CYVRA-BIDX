@@ -51,13 +51,13 @@ Without this, the site loads but **Create account / login shows “Failed to fet
 1. Open your Cloudflare dashboard (link above).
 2. Go to **Workers & Pages**.
 3. Click **Create** → choose **Worker** (or open existing if you already created one for cyvoriq).
-4. Name it exactly: **`cyvoriq-web`**  
+4. Name it exactly: **`cyvra-auction`**  
    (must match `name` in `apps/web/wrangler.jsonc`).
 
 If you already created a **Pages** project earlier: you can either  
 - connect this same Git repo as a **Worker with assets** (preferred — matches our config), or  
 - keep using Pages but then you must set SPA fallback + correct build/publish dirs yourself.  
-**Prefer Worker named `cyvoriq-web` + Workers Builds** so the repo config is the source of truth.
+**Prefer Worker named `cyvra-auction` + Workers Builds** so the repo config is the source of truth.
 
 ---
 
@@ -175,7 +175,7 @@ Reply with a short checklist:
 ```text
 [ ] API /health and /health/db OK
 [ ] CORS_ORIGIN set on Render
-[ ] Worker cyvoriq-web created
+[ ] Worker cyvra-auction created
 [ ] GitHub connected + first build SUCCESS
 [ ] VITE_API_URL set
 [ ] Domain Active on Worker

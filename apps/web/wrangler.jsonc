@@ -3,9 +3,12 @@
   // Lives in apps/web because this repo is an npm workspaces monorepo.
   // Cloudflare Root directory must be: apps/web
   // Set Cloudflare *build* var: VITE_API_URL=https://cyvra-auction.onrender.com
+  // `name` must match the Worker in the Cloudflare dashboard exactly.
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "cyvoriq-web",
+  "name": "cyvra-auction",
   "compatibility_date": "2026-08-12",
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
