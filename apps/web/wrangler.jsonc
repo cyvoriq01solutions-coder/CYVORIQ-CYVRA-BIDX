@@ -1,0 +1,16 @@
+{
+  // CYVORIQ frontend — Cloudflare Workers static assets (SPA).
+  // Lives in apps/web because this repo is an npm workspaces monorepo.
+  // Cloudflare Root directory must be: apps/web
+  // Set Cloudflare *build* var: VITE_API_URL=https://cyvra-auction.onrender.com
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "cyvoriq-web",
+  "compatibility_date": "2026-08-12",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

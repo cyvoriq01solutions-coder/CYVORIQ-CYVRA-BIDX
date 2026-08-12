@@ -132,10 +132,10 @@ npm run db:migrate:deploy --workspace=apps/api
 
 | Setting | Value |
 |---|---|
-| Build command | `npm install && npm run build --workspace=apps/web` |
+| Root directory | `apps/web` |
+| Build command | `cd ../.. && npm install && npm run build --workspace=apps/web` |
 | Deploy command | `npx wrangler deploy` |
 | Non-production | `npx wrangler versions upload` |
-| Root directory | `/` (repo root) |
 
 4. Build variable:
 
