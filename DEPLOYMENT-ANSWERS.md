@@ -14,7 +14,7 @@
 - CORS_ORIGIN currently: ____________________
 
 ## Cloudflare Workers (frontend → cyvoriq.in)
-- Worker name is `cyvoriq-web`? Yes / No
+- Worker name is `cyvra-auction`? Yes / No
 - GitHub connected + build SUCCESS? Yes / No
 - VITE_API_URL build var: ____________________
 - Custom domain Active? cyvoriq.in / www ? ____________________

@@ -4,7 +4,7 @@
   // Cloudflare Root directory must be: apps/web
   // Set Cloudflare *build* var: VITE_API_URL=https://cyvra-auction.onrender.com
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "cyvoriq-web",
+  "name": "cyvra-auction",
   "compatibility_date": "2026-08-12",
   "assets": {
     "directory": "./dist",

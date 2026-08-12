@@ -100,7 +100,7 @@ Minimal shape:
 ```jsonc
 // wrangler.jsonc (proposed)
 {
-  "name": "cyvoriq-web",           // must match Worker name in dashboard
+  "name": "cyvra-auction",           // must match Worker name in dashboard
   "compatibility_date": "2026-08-12",
   "assets": {
     "directory": "./apps/web/dist",
@@ -120,7 +120,7 @@ Also:
 
 ### Phase B — Connect Workers Builds (dashboard)
 
-In Cloudflare dashboard → Workers & Pages → create/connect Worker `cyvoriq-web` → **Settings → Build**:
+In Cloudflare dashboard → Workers & Pages → create/connect Worker `cyvra-auction` → **Settings → Build**:
 
 | Setting | Value |
 |---|---|
@@ -180,7 +180,7 @@ Only after smoke tests pass on Cloudflare domain:
 | Cloudflare behavior | Our plan |
 |---|---|
 | **Configuration PR** when no Wrangler file | Prefer we add `wrangler.jsonc` ourselves; if CF opens a PR, review + merge once. |
-| **Name conflict PR** if dashboard Worker name ≠ `name` in config | Keep Worker name = `cyvoriq-web` (or agree one name and stick to it). |
+| **Name conflict PR** if dashboard Worker name ≠ `name` in config | Keep Worker name = `cyvra-auction` (or agree one name and stick to it). |
 | Preview via `wrangler versions upload` | Enable non-production branch builds for PR verification. |
 
 ---
@@ -238,7 +238,7 @@ Only after smoke tests pass on Cloudflare domain:
 | Item | Value |
 |---|---|
 | Cloudflare account ID | `0351f92a50425a40f695976175c7d3a6` |
-| Intended Worker name | `cyvoriq-web` (proposed) |
+| Intended Worker name | `cyvra-auction` |
 | Canonical domain | `https://cyvoriq.in` and/or `https://www.cyvoriq.in`? ________ |
 | DNS already on Cloudflare? | Yes (stated) |
 | Render API URL | `https://cyvra-auction.onrender.com` |
