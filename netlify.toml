@@ -1,3 +1,7 @@
+# LEGACY — frontend production host is Cloudflare Workers (wrangler.jsonc).
+# Keep only until Cloudflare cutover is verified, then delete this file.
+# See CLOUDFLARE-YOUR-NEXT-STEPS.md
+
 [build]
   command = "npm install && npm run build --workspace=apps/web"
   publish = "apps/web/dist"

@@ -14,8 +14,13 @@ build/
 apps/api/src/generated/
 packages/shared/dist/
 
-# Netlify CLI local state
+# Netlify CLI local state (legacy — frontend moved to Cloudflare Workers)
 .netlify/
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars
+.dev.vars.*
 
 # Prisma
 apps/api/prisma/*.db
