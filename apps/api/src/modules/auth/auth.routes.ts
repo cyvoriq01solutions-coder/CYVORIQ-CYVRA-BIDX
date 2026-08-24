@@ -102,3 +102,12 @@ authRouter.post("/otp/verify", requireAuth, authAttemptLimiter, async (req, res,
     next(err);
   }
 });
+
+authRouter.post("/otp/resend", requireAuth, authAttemptLimiter, async (req, res, next) => {
+  try {
+    await authService.resendOtpEmail(req.user!.sub);
+    res.status(200).json({ success: true, data: { sent: true } });
+  } catch (err) {
+    next(err);
+  }
+});
