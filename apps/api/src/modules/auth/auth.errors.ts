@@ -6,6 +6,12 @@ export const AuthErrors = {
     new DomainError("AUTH_INVALID_CREDENTIALS", "Email or password is incorrect.", 401),
   invalidOtp: () =>
     new DomainError("AUTH_INVALID_OTP", "OTP code is incorrect.", 401),
+  otpEmailFailed: () =>
+    new DomainError(
+      "AUTH_OTP_EMAIL_FAILED",
+      "We could not send the verification email. Check your address or try again shortly.",
+      502,
+    ),
   accountNotActive: (status: string) =>
     new DomainError("AUTH_ACCOUNT_NOT_ACTIVE", `Account status is ${status}, not ACTIVE.`, 403),
   invalidRefreshToken: () =>

@@ -38,11 +38,12 @@ export function HomeOtpPage() {
 
   return (
     <div className="portal-page portal-page--narrow">
-      <p className="portal-kicker">Step 2 · OTP stub</p>
-      <h1>Confirm your mobile</h1>
+      <p className="portal-kicker">Step 2 · Email verification</p>
+      <h1>Check your inbox</h1>
       <p className="portal-lead">
-        Live SMS is not enabled yet. Enter the stub code shown below, or use{" "}
-        <code>000000</code>.
+        {lastOtpStub
+          ? "Email delivery is not configured in this environment. Use the demo code below, or enter 000000."
+          : "We sent a 6-digit code to your email. Enter it below to continue."}
       </p>
       {lastOtpStub && (
         <p className="portal-alert portal-alert--info">
