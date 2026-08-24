@@ -20,7 +20,7 @@ npm run db:seed --workspace=apps/api
 4. Sign in → **Staff emails** → authorize more staff (TECH / ACCOUNTS / SUPER)
 5. Those emails register at `/admin/register`
 
-Pre-seeded allowlist: `ceo@cyvoriq.com` (SUPER), `techadmin@cyvoriq.com` (TECH).
+Pre-seeded allowlist: `ceo@cyvoriq.com` (SUPER), `techadmin@cyvoriq.com` (TECH), `admin@cyvoriq.in` (SUPER), `accounts@cyvoriq.in` (ACCOUNTS).
 
 ## Desks
 | Kind | Dashboard focus |
