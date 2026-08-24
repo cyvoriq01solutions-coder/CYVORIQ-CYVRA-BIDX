@@ -82,6 +82,8 @@ async function main() {
   for (const row of [
     { email: "ceo@cyvoriq.com", adminKind: "SUPER" as const, notes: "Bootstrap super admin" },
     { email: "techadmin@cyvoriq.com", adminKind: "TECH" as const, notes: "Tech approvals desk" },
+    { email: "admin@cyvoriq.in", adminKind: "SUPER" as const, notes: "Primary admin desk" },
+    { email: "accounts@cyvoriq.in", adminKind: "ACCOUNTS" as const, notes: "CYVORIQ Accounts desk" },
   ]) {
     await prisma.adminAllowlist.upsert({
       where: { email: row.email },
@@ -89,7 +91,9 @@ async function main() {
       update: { adminKind: row.adminKind, notes: row.notes },
     });
   }
-  console.log("Ensured admin allowlist for ceo@cyvoriq.com and techadmin@cyvoriq.com");
+  console.log(
+    "Ensured admin allowlist for ceo@cyvoriq.com, techadmin@cyvoriq.com, admin@cyvoriq.in, accounts@cyvoriq.in",
+  );
 }
 
 main()
