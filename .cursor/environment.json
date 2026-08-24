@@ -1,0 +1,29 @@
+{
+  "name": "CYVRA BidX",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "install": "./.cursor/scripts/install.sh",
+  "start": "./.cursor/scripts/start.sh",
+  "terminals": [
+    {
+      "name": "api",
+      "command": "npm run dev:api"
+    },
+    {
+      "name": "web",
+      "command": "npm run dev:web"
+    }
+  ],
+  "ports": [
+    {
+      "name": "api",
+      "port": 4000
+    },
+    {
+      "name": "web",
+      "port": 5173
+    }
+  ]
+}
