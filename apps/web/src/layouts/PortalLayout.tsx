@@ -76,6 +76,7 @@ export function CorporatePortalLayout() {
       links={[
         { to: "/corporate", label: "Overview", end: true },
         { to: "/corporate/assets", label: "Fleet Assets" },
+        { to: "/corporate/tools", label: "CYVRA Erase" },
         { to: "/corporate/auctions", label: "Auctions" },
         { to: "/corporate/wallet", label: "Wallet" },
         { to: "/corporate/organization", label: "Organization" },

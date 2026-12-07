@@ -15,6 +15,7 @@ import { KycPage } from "./pages/KycPage.js";
 import { VerificationPage } from "./pages/VerificationPage.js";
 import { CompliancePage } from "./pages/CompliancePage.js";
 import { MarketplacePage } from "./pages/MarketplacePage.js";
+import { PricingPage } from "./pages/PricingPage.js";
 import { StaffPage } from "./pages/StaffPage.js";
 
 function AdminDeskGuard() {
@@ -37,6 +38,7 @@ function AdminLayout() {
       { to: "/desk/kyc", label: "KYC queue" },
       { to: "/desk/verification", label: "Verification" },
       { to: "/desk/compliance", label: "Compliance" },
+      { to: "/desk/pricing", label: "Pricing & Erase" },
       { to: "/desk/marketplace", label: "Marketplace" },
       { to: "/desk/reports", label: "Reports" },
     ];
@@ -122,6 +124,7 @@ export function App() {
             <Route path="kyc" element={<KycPage />} />
             <Route path="verification" element={<VerificationPage />} />
             <Route path="compliance" element={<CompliancePage />} />
+            <Route path="pricing" element={<PricingPage />} />
             <Route path="marketplace" element={<MarketplacePage />} />
             <Route path="reports" element={<ReportsPanel />} />
             <Route path="staff" element={<StaffPage />} />

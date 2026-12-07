@@ -101,3 +101,11 @@ export async function getOrganizationById(organizationId: string): Promise<Organ
   }
   return org;
 }
+
+/** Lists all corporate organizations awaiting Admin compliance review. */
+export async function listPendingCompliance(): Promise<OrganizationProfile[]> {
+  return prisma.organization.findMany({
+    where: { complianceStatus: "PENDING" },
+    orderBy: { updatedAt: "asc" },
+  });
+}

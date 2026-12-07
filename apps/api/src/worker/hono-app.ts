@@ -5,9 +5,11 @@ import type { UserRole } from "../generated/prisma/client.js";
 import { resolveCorsOrigins } from "../cors-origins.js";
 import { prisma, tryGetPrisma } from "../db.js";
 import { toErrorPayload } from "../http/error-payload.js";
+import * as addonService from "../modules/addons/addon.service.js";
 import * as adminService from "../modules/admin/admin.service.js";
 import * as auctionService from "../modules/auction/auction.service.js";
 import { createAuctionSchema, placeBidSchema } from "../modules/auction/auction.validation.js";
+import { loadEvidenceBytes } from "./storage.js";
 import { AuthErrors } from "../modules/auth/auth.errors.js";
 import * as authService from "../modules/auth/auth.service.js";
 import {
@@ -31,6 +33,7 @@ import * as deviceService from "../modules/device/device.service.js";
 import {
   addDeviceImageSchema,
   addEvidenceSchema,
+  batchCreateDevicesSchema,
   createDeviceSchema,
   reviewDeviceSchema,
   updateDeviceSchema,
@@ -284,6 +287,9 @@ export function createHonoApp() {
   corporate.post("/me/compliance/submit", requireAuthMw, async (c) => {
     return c.json({ success: true, data: await corporateService.submitCompliance(c.get("user").sub) });
   });
+  corporate.get("/admin/pending", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
+    return c.json({ success: true, data: await corporateService.listPendingCompliance() });
+  });
   corporate.get("/:organizationId", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
     return c.json({
       success: true,
@@ -309,6 +315,27 @@ export function createHonoApp() {
     const u = c.get("user");
     const data = await deviceService.createDevice(u.sub, u.role, createDeviceSchema.parse(await readJson(c)));
     return c.json({ success: true, data }, 201);
+  });
+  devices.post("/batch", requireAuthMw, requireRoleMw("INDIVIDUAL", "SELLER", "CORPORATE"), async (c) => {
+    const u = c.get("user");
+    const input = batchCreateDevicesSchema.parse(await readJson(c));
+    return c.json(
+      { success: true, data: await deviceService.createBatchDevices(u.sub, u.role, input.devices) },
+      201,
+    );
+  });
+  devices.post("/batch/addons", requireAuthMw, requireRoleMw("INDIVIDUAL", "SELLER", "CORPORATE"), async (c) => {
+    const u = c.get("user");
+    const input = addonService.batchAddonSchema.parse(await readJson(c));
+    return c.json({ success: true, data: await addonService.selectBatchAddons(u.sub, input) }, 201);
+  });
+  devices.post("/:deviceId/addons", requireAuthMw, requireRoleMw("INDIVIDUAL", "SELLER", "CORPORATE"), async (c) => {
+    const u = c.get("user");
+    const input = addonService.selectAddonSchema.parse(await readJson(c));
+    return c.json(
+      { success: true, data: await addonService.selectDeviceAddon(c.req.param("deviceId"), u.sub, input) },
+      201,
+    );
   });
   devices.get("/", requireAuthMw, async (c) => {
     return c.json({ success: true, data: await deviceService.listOwnDevices(c.get("user").sub) });
@@ -371,10 +398,12 @@ export function createHonoApp() {
     return c.body(null, 204);
   });
   devices.post("/:deviceId/evidence", requireAuthMw, async (c) => {
+    const u = c.get("user");
     const data = await deviceService.addEvidence(
       c.req.param("deviceId"),
-      c.get("user").sub,
+      u.sub,
       addEvidenceSchema.parse(await readJson(c)),
+      u.role,
     );
     return c.json({ success: true, data }, 201);
   });
@@ -393,17 +422,17 @@ export function createHonoApp() {
       u.sub,
       u.role,
     );
-    if (row.url && !row.dataBase64) {
+    if (row.url && !row.dataBase64 && !row.r2Key) {
       return c.json({ success: true, data: { url: row.url, contentType: row.contentType } });
     }
-    if (!row.dataBase64) {
+    const bytes = await loadEvidenceBytes(row);
+    if (!bytes) {
       return c.json(
         { success: false, error: { code: "EVIDENCE_EMPTY", message: "No file content stored." } },
         404,
       );
     }
-    const buf = Buffer.from(row.dataBase64, "base64");
-    return new Response(buf, {
+    return new Response(Buffer.from(bytes), {
       headers: {
         "Content-Type": row.contentType,
         "Content-Disposition": `inline; filename="${row.fileName}"`,
@@ -462,6 +491,12 @@ export function createHonoApp() {
       data: await auctionService.closeAuction(c.req.param("auctionId"), u.sub, u.role),
     });
   });
+  auctions.post("/:auctionId/settle", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await auctionService.settleAuction(c.req.param("auctionId"), c.get("user").sub),
+    });
+  });
   app.route("/api/v1/auctions", auctions);
 
   const pricing = new Hono<AppEnv>();
@@ -472,7 +507,34 @@ export function createHonoApp() {
     const input = pricingService.upsertGradeSchema.parse(await readJson(c));
     return c.json({ success: true, data: await pricingService.upsertGradeRange(input) });
   });
+  pricing.get("/addons", async (c) => {
+    return c.json({ success: true, data: await addonService.listAddonPricing() });
+  });
+  pricing.put("/addons", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
+    const input = addonService.upsertAddonPricingSchema.parse(await readJson(c));
+    return c.json({ success: true, data: await addonService.upsertAddonPricing(input) });
+  });
   app.route("/api/v1/pricing", pricing);
+
+  const erase = new Hono<AppEnv>();
+  erase.post("/webhook", async (c) => {
+    const rawBody = await c.req.text();
+    const ok = await addonService.verifyWebhookSignature(
+      rawBody,
+      c.req.header("X-Cyvra-Signature"),
+      process.env.ERASE_WEBHOOK_SECRET,
+    );
+    if (!ok) {
+      return c.json(
+        { success: false, error: { code: "INVALID_SIGNATURE", message: "Invalid webhook signature." } },
+        401,
+      );
+    }
+    const parsed = JSON.parse(rawBody || "{}");
+    const data = await addonService.ingestEraseCertificate(addonService.eraseWebhookSchema.parse(parsed));
+    return c.json({ success: true, data }, 201);
+  });
+  app.route("/api/v1/erase", erase);
 
   const wallets = new Hono<AppEnv>();
   wallets.get("/me", requireAuthMw, async (c) => {

@@ -1,6 +1,8 @@
-import type { DeviceGrade, DeviceStatus, UserRole } from "../../generated/prisma/client.js";
+import type { DeviceCategory, DeviceGrade, DeviceStatus, UserRole } from "../../generated/prisma/client.js";
 import { prisma } from "../../db.js";
 import { DomainError } from "../../shared/domain-error.js";
+import { storeEvidenceBytes } from "../../worker/storage.js";
+import { applicableAddonForCategory } from "../addons/addon.service.js";
 import type {
   AddDeviceImageInput,
   AddEvidenceInput,
@@ -48,10 +50,13 @@ function mapEvidence(e: {
   id: string;
   deviceId: string;
   type: string;
+  reportKind?: string | null;
   fileName: string;
   contentType: string;
   url: string | null;
   label: string | null;
+  certificateRef?: string | null;
+  r2Key?: string | null;
   dataBase64: string | null;
   createdAt: Date;
 }) {
@@ -59,12 +64,53 @@ function mapEvidence(e: {
     id: e.id,
     deviceId: e.deviceId,
     type: e.type,
+    reportKind: e.reportKind ?? "GENERAL_AUDIT",
     fileName: e.fileName,
     contentType: e.contentType,
     url: e.url,
     label: e.label,
-    hasData: Boolean(e.dataBase64),
+    certificateRef: e.certificateRef ?? null,
+    hasData: Boolean(e.dataBase64 || e.r2Key),
     createdAt: e.createdAt.toISOString(),
+  };
+}
+
+function mapDevice<
+  T extends {
+    category: DeviceCategory;
+    priceRangeMin: { toString(): string } | null;
+    priceRangeMax: { toString(): string } | null;
+    evidence: Array<Parameters<typeof mapEvidence>[0]>;
+    addons?: Array<{
+      id: string;
+      deviceId: string;
+      sellerId: string;
+      product: string;
+      mode: string;
+      status: string;
+      billingType: string;
+      feeInr: { toString(): string };
+      activationToken: string | null;
+      certificateRef: string | null;
+      reportKind: string | null;
+      notes: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+    }>;
+  },
+>(d: T) {
+  return {
+    ...d,
+    priceRangeMin: d.priceRangeMin?.toString() ?? null,
+    priceRangeMax: d.priceRangeMax?.toString() ?? null,
+    evidence: d.evidence.map(mapEvidence),
+    addons: d.addons?.map((a) => ({
+      ...a,
+      feeInr: a.feeInr.toString(),
+      createdAt: a.createdAt.toISOString(),
+      updatedAt: a.updatedAt.toISOString(),
+    })),
+    applicableAddonProduct: applicableAddonForCategory(d.category),
   };
 }
 
@@ -77,9 +123,14 @@ async function requireOwnedDevice(deviceId: string, ownerId: string) {
 
 async function assertKycApproved(ownerId: string) {
   const seller = await prisma.seller.findUnique({ where: { userId: ownerId } });
-  if (!seller || seller.kycStatus !== "APPROVED") {
-    throw DeviceErrors.kycRequired();
-  }
+  if (seller?.kycStatus === "APPROVED") return;
+  const org = await prisma.organization.findUnique({ where: { userId: ownerId } });
+  if (org?.complianceStatus === "APPROVED") return;
+  throw new DomainError(
+    "SELLER_NOT_APPROVED",
+    "Approved seller KYC or corporate compliance is required before submitting devices for verification.",
+    403,
+  );
 }
 
 export async function createDevice(
@@ -90,24 +141,47 @@ export async function createDevice(
   if (!DEVICE_ELIGIBLE_ROLES.includes(ownerRole)) {
     throw DeviceErrors.wrongRoleForDevice();
   }
-  return prisma.device.create({
+  const created = await prisma.device.create({
     data: { ownerId, ...input, status: "DRAFT" },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: true },
   });
+  return mapDevice(created);
+}
+
+/** Creates multiple draft devices in one batch for corporate CSV intake. */
+export async function createBatchDevices(
+  ownerId: string,
+  ownerRole: UserRole,
+  items: CreateDeviceInput[],
+) {
+  if (!DEVICE_ELIGIBLE_ROLES.includes(ownerRole)) {
+    throw DeviceErrors.wrongRoleForDevice();
+  }
+  const created = await prisma.$transaction(
+    items.map((item) =>
+      prisma.device.create({
+        data: { ownerId, ...item, status: "DRAFT" },
+        include: { images: true, evidence: true, addons: true },
+      }),
+    ),
+  );
+  const devices = created.map(mapDevice);
+  const laptopEligibleIds = devices
+    .filter((d) => d.applicableAddonProduct === "CYVRA_ERASE_LAPTOPS")
+    .map((d) => d.id);
+  const mobileEligibleIds = devices
+    .filter((d) => d.applicableAddonProduct === "CYVRA_ERASE_MOBILE")
+    .map((d) => d.id);
+  return { devices, laptopEligibleIds, mobileEligibleIds };
 }
 
 export async function listOwnDevices(ownerId: string) {
   const devices = await prisma.device.findMany({
     where: { ownerId },
     orderBy: { createdAt: "desc" },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
-  return devices.map((d) => ({
-    ...d,
-    priceRangeMin: d.priceRangeMin?.toString() ?? null,
-    priceRangeMax: d.priceRangeMax?.toString() ?? null,
-    evidence: d.evidence.map(mapEvidence),
-  }));
+  return devices.map(mapDevice);
 }
 
 export async function getDevice(
@@ -117,7 +191,7 @@ export async function getDevice(
 ) {
   const device = await prisma.device.findUnique({
     where: { id: deviceId },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
   if (!device) throw DeviceErrors.notFound();
   if (
@@ -127,12 +201,7 @@ export async function getDevice(
   ) {
     throw DeviceErrors.notOwner();
   }
-  return {
-    ...device,
-    priceRangeMin: device.priceRangeMin?.toString() ?? null,
-    priceRangeMax: device.priceRangeMax?.toString() ?? null,
-    evidence: device.evidence.map(mapEvidence),
-  };
+  return mapDevice(device);
 }
 
 export async function updateDevice(deviceId: string, ownerId: string, input: UpdateDeviceInput) {
@@ -143,14 +212,9 @@ export async function updateDevice(deviceId: string, ownerId: string, input: Upd
   const updated = await prisma.device.update({
     where: { id: deviceId },
     data: input,
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
-  return {
-    ...updated,
-    priceRangeMin: updated.priceRangeMin?.toString() ?? null,
-    priceRangeMax: updated.priceRangeMax?.toString() ?? null,
-    evidence: updated.evidence.map(mapEvidence),
-  };
+  return mapDevice(updated);
 }
 
 export async function addImage(deviceId: string, ownerId: string, input: AddDeviceImageInput) {
@@ -184,34 +248,75 @@ export async function removeImage(deviceId: string, imageId: string, ownerId: st
   await prisma.deviceImage.delete({ where: { id: imageId } });
 }
 
-export async function addEvidence(deviceId: string, ownerId: string, input: AddEvidenceInput) {
-  const device = await requireOwnedDevice(deviceId, ownerId);
-  if (!["DRAFT", "MEDIA_PENDING", "REWORK"].includes(device.status)) {
+export async function addEvidence(
+  deviceId: string,
+  actorId: string,
+  input: AddEvidenceInput,
+  actorRole?: UserRole,
+) {
+  const device = await prisma.device.findUnique({ where: { id: deviceId } });
+  if (!device) throw DeviceErrors.notFound();
+  if (device.ownerId !== actorId && actorRole !== "ADMIN") {
+    throw DeviceErrors.notOwner();
+  }
+  if (!["DRAFT", "MEDIA_PENDING", "REWORK", "AWAITING_VERIFICATION", "VERIFIED"].includes(device.status)) {
     throw DeviceErrors.notEditable(device.status);
   }
 
+  const reportKind = input.reportKind ?? "GENERAL_AUDIT";
   if (input.type === "AUDIT_PDF") {
     await prisma.deviceEvidence.deleteMany({
-      where: { deviceId, type: "AUDIT_PDF" },
+      where: { deviceId, type: "AUDIT_PDF", reportKind },
     });
+  }
+
+  let r2Key: string | null = null;
+  let dataBase64: string | null = input.dataBase64 ?? null;
+  if (input.dataBase64) {
+    const stored = await storeEvidenceBytes({
+      key: `devices/${deviceId}/ev-${Date.now()}-${input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+      base64: input.dataBase64,
+      contentType: input.contentType,
+    });
+    r2Key = stored.r2Key;
+    dataBase64 = stored.dataBase64;
   }
 
   const evidence = await prisma.deviceEvidence.create({
     data: {
       deviceId,
       type: input.type,
+      reportKind,
       fileName: input.fileName,
       contentType: input.contentType,
-      dataBase64: input.dataBase64,
+      dataBase64,
+      r2Key,
       url: input.url,
       label: input.label,
+      certificateRef: input.certificateRef,
     },
   });
 
-  if (device.status === "DRAFT") {
-    await prisma.device.update({
-      where: { id: deviceId },
-      data: { status: "MEDIA_PENDING" },
+  const isSanitizedReport = reportKind === "REPORT_S" || reportKind === "FINAL_REPORT";
+  const isDiagnosticReport = reportKind === "REPORT_D" || reportKind === "REPORT_1";
+
+  await prisma.device.update({
+    where: { id: deviceId },
+    data: {
+      ...(device.status === "DRAFT" ? { status: "MEDIA_PENDING" } : {}),
+      ...(actorRole === "ADMIN" && isSanitizedReport ? { eraseCertified: true, diagnosticVerified: true, physicalCompleted: true } : {}),
+      ...(actorRole === "ADMIN" && isDiagnosticReport ? { diagnosticVerified: true } : {}),
+    },
+  });
+
+  if (actorRole === "ADMIN" && (isSanitizedReport || isDiagnosticReport)) {
+    await prisma.deviceAddonOrder.updateMany({
+      where: { deviceId, status: { in: ["HUB_SCHEDULED", "TOKEN_ISSUED"] } },
+      data: {
+        status: "CERTIFICATE_RECEIVED",
+        reportKind,
+        certificateRef: input.certificateRef ?? evidence.id,
+      },
     });
   }
 
@@ -252,26 +357,22 @@ export async function submitForVerification(deviceId: string, ownerId: string) {
     throw DeviceErrors.invalidTransition(device.status, "AWAITING_VERIFICATION");
   }
 
-  const [pdfCount, imageCount] = await Promise.all([
+  const [pdfCount, imageCount, hubAddonCount] = await Promise.all([
     prisma.deviceEvidence.count({ where: { deviceId, type: "AUDIT_PDF" } }),
     prisma.deviceEvidence.count({ where: { deviceId, type: "IMAGE" } }),
+    prisma.deviceAddonOrder.count({ where: { deviceId, mode: "MANAGED_HUB" } }),
   ]);
   const legacyImages = await prisma.deviceImage.count({ where: { deviceId } });
-  if (pdfCount < 1 || imageCount + legacyImages < 1) {
+  if ((pdfCount < 1 && hubAddonCount < 1) || imageCount + legacyImages < 1) {
     throw DeviceErrors.evidenceRequired();
   }
 
   const updated = await prisma.device.update({
     where: { id: deviceId },
     data: { status: "AWAITING_VERIFICATION", adminNotes: null },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
-  return {
-    ...updated,
-    priceRangeMin: updated.priceRangeMin?.toString() ?? null,
-    priceRangeMax: updated.priceRangeMax?.toString() ?? null,
-    evidence: updated.evidence.map(mapEvidence),
-  };
+  return mapDevice(updated);
 }
 
 export async function listVerificationQueue() {
@@ -281,15 +382,11 @@ export async function listVerificationQueue() {
     include: {
       images: true,
       evidence: true,
+      addons: { orderBy: { createdAt: "desc" } },
       owner: { select: { id: true, email: true, role: true } },
     },
   });
-  return devices.map((d) => ({
-    ...d,
-    priceRangeMin: d.priceRangeMin?.toString() ?? null,
-    priceRangeMax: d.priceRangeMax?.toString() ?? null,
-    evidence: d.evidence.map(mapEvidence),
-  }));
+  return devices.map(mapDevice);
 }
 
 export async function reviewDevice(
@@ -355,18 +452,15 @@ export async function reviewDevice(
       adminNotes: input.adminNotes ?? null,
       physicalRequired: input.physicalRequired ?? device.physicalRequired,
       physicalCompleted: input.physicalCompleted ?? device.physicalCompleted,
+      diagnosticVerified: input.diagnosticVerified ?? (input.decision === "AUTHORIZE" ? true : device.diagnosticVerified),
+      eraseCertified: input.eraseCertified ?? device.eraseCertified,
       reviewedById: adminId,
       reviewedAt: new Date(),
     },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
 
-  return {
-    ...updated,
-    priceRangeMin: updated.priceRangeMin?.toString() ?? null,
-    priceRangeMax: updated.priceRangeMax?.toString() ?? null,
-    evidence: updated.evidence.map(mapEvidence),
-  };
+  return mapDevice(updated);
 }
 
 /** Legacy activate kept for older clients — maps to MEDIA_PENDING readiness */
@@ -378,12 +472,7 @@ export async function activateDevice(deviceId: string, ownerId: string) {
   const updated = await prisma.device.update({
     where: { id: deviceId },
     data: { status: "MEDIA_PENDING" as DeviceStatus },
-    include: { images: true, evidence: true },
+    include: { images: true, evidence: true, addons: { orderBy: { createdAt: "desc" } } },
   });
-  return {
-    ...updated,
-    priceRangeMin: updated.priceRangeMin?.toString() ?? null,
-    priceRangeMax: updated.priceRangeMax?.toString() ?? null,
-    evidence: updated.evidence.map(mapEvidence),
-  };
+  return mapDevice(updated);
 }

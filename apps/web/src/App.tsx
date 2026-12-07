@@ -23,6 +23,7 @@ import {
   CorporateAssetsPage,
   CorporateAuctionsPage,
   CorporateDashboard,
+  CorporateDeviceDetailPage,
   CorporateOrgPage,
 } from "./pages/corporate/CorporatePages.js";
 
@@ -207,6 +208,8 @@ export function App() {
           >
             <Route index element={<CorporateDashboard />} />
             <Route path="assets" element={<CorporateAssetsPage />} />
+            <Route path="assets/:deviceId" element={<CorporateDeviceDetailPage />} />
+            <Route path="tools" element={<HomeToolsPage />} />
             <Route path="auctions" element={<CorporateAuctionsPage />} />
             <Route path="wallet" element={<MyWalletPage />} />
             <Route path="organization" element={<CorporateOrgPage />} />

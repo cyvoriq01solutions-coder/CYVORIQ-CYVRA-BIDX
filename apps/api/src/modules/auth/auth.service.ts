@@ -335,3 +335,11 @@ export async function resetPassword(input: ResetPasswordInput): Promise<void> {
     }),
   ]);
 }
+
+/** Deletes expired refresh tokens to keep auth tables compact. */
+export async function pruneExpiredRefreshTokens(): Promise<number> {
+  const res = await prisma.refreshToken.deleteMany({
+    where: { expiresAt: { lt: new Date() } },
+  });
+  return res.count;
+}

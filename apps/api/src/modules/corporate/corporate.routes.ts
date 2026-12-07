@@ -48,6 +48,14 @@ corporateRouter.post("/me/compliance/submit", requireAuth, async (req, res, next
 
 // ---- Admin (compliance review + lookup) ----
 
+corporateRouter.get("/admin/pending", requireAuth, requireRole("ADMIN"), async (_req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await corporateService.listPendingCompliance() });
+  } catch (err) {
+    next(err);
+  }
+});
+
 corporateRouter.get("/:organizationId", requireAuth, requireRole("ADMIN"), async (req, res, next) => {
   try {
     const org = await corporateService.getOrganizationById(req.params.organizationId as string);

@@ -1,8 +1,11 @@
 import { Router } from "express";
+import { loadEvidenceBytes } from "../../worker/storage.js";
+import * as addonService from "../addons/addon.service.js";
 import * as deviceService from "./device.service.js";
 import {
   addDeviceImageSchema,
   addEvidenceSchema,
+  batchCreateDevicesSchema,
   createDeviceSchema,
   reviewDeviceSchema,
   updateDeviceSchema,
@@ -26,6 +29,36 @@ deviceRouter.post(
     }
   },
 );
+
+deviceRouter.post("/batch", requireAuth, requireRole("INDIVIDUAL", "SELLER", "CORPORATE"), async (req, res, next) => {
+  try {
+    const input = batchCreateDevicesSchema.parse(req.body);
+    const data = await deviceService.createBatchDevices(req.user!.sub, req.user!.role, input.devices);
+    res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+deviceRouter.post("/batch/addons", requireAuth, requireRole("INDIVIDUAL", "SELLER", "CORPORATE"), async (req, res, next) => {
+  try {
+    const input = addonService.batchAddonSchema.parse(req.body);
+    const data = await addonService.selectBatchAddons(req.user!.sub, input);
+    res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+deviceRouter.post("/:deviceId/addons", requireAuth, requireRole("INDIVIDUAL", "SELLER", "CORPORATE"), async (req, res, next) => {
+  try {
+    const input = addonService.selectAddonSchema.parse(req.body);
+    const data = await addonService.selectDeviceAddon(req.params.deviceId as string, req.user!.sub, input);
+    res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
 
 deviceRouter.get("/", requireAuth, async (req, res, next) => {
   try {
@@ -167,6 +200,7 @@ deviceRouter.post("/:deviceId/evidence", requireAuth, async (req, res, next) => 
       req.params.deviceId as string,
       req.user!.sub,
       input,
+      req.user!.role,
     );
     res.status(201).json({ success: true, data: evidence });
   } catch (err) {
@@ -195,21 +229,21 @@ deviceRouter.get("/:deviceId/evidence/:evidenceId/content", requireAuth, async (
       req.user!.sub,
       req.user!.role,
     );
-    if (row.url && !row.dataBase64) {
+    if (row.url && !row.dataBase64 && !row.r2Key) {
       res.status(200).json({ success: true, data: { url: row.url, contentType: row.contentType } });
       return;
     }
-    if (!row.dataBase64) {
+    const bytes = await loadEvidenceBytes(row);
+    if (!bytes) {
       res.status(404).json({
         success: false,
         error: { code: "EVIDENCE_EMPTY", message: "No file content stored." },
       });
       return;
     }
-    const buf = Buffer.from(row.dataBase64, "base64");
     res.setHeader("Content-Type", row.contentType);
     res.setHeader("Content-Disposition", `inline; filename="${row.fileName}"`);
-    res.send(buf);
+    res.send(Buffer.from(bytes));
   } catch (err) {
     next(err);
   }

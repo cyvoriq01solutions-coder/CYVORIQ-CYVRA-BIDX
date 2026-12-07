@@ -1,3 +1,5 @@
+import type { R2BucketLike } from "./storage.js";
+
 export interface WorkerEnv {
   DATABASE_URL?: string;
   JWT_ACCESS_SECRET?: string;
@@ -8,9 +10,11 @@ export interface WorkerEnv {
   RESEND_FROM?: string;
   RESEND_FROM_EMAIL?: string;
   CORS_ORIGIN?: string;
+  ERASE_WEBHOOK_SECRET?: string;
+  EVIDENCE_BUCKET?: R2BucketLike;
 }
 
-const ENV_KEYS: ReadonlyArray<keyof WorkerEnv> = [
+const ENV_KEYS: ReadonlyArray<Exclude<keyof WorkerEnv, "EVIDENCE_BUCKET">> = [
   "DATABASE_URL",
   "JWT_ACCESS_SECRET",
   "JWT_REFRESH_SECRET",
@@ -20,6 +24,7 @@ const ENV_KEYS: ReadonlyArray<keyof WorkerEnv> = [
   "RESEND_FROM",
   "RESEND_FROM_EMAIL",
   "CORS_ORIGIN",
+  "ERASE_WEBHOOK_SECRET",
 ];
 
 /** Mirrors Worker env bindings into process.env for shared Node/Worker modules. */

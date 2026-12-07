@@ -683,3 +683,189 @@
   display: grid;
   gap: 0.1rem;
 }
+
+/* ---- Responsive sticky tables & modern modal dialog (CYVRA ERASE protection) ---- */
+
+.portal-table-wrap {
+  max-block-size: min(560px, 78vh);
+  container-type: inline-size;
+}
+
+.portal-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.portal-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.trust-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.trust-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.trust-badge--diag {
+  background: #e6f4fb;
+  color: #0b4f7a;
+  border-color: #b7ddf4;
+}
+
+.trust-badge--erase {
+  background: #e3f7ee;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+
+.trust-badge--pending {
+  background: #fff7ed;
+  color: #9a3412;
+  border-color: #fed7aa;
+}
+
+/* Native modal dialog rules */
+dialog.addon-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.addon-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+dialog.addon-dialog[open] {
+  display: grid;
+  gap: 1rem;
+  width: min(720px, calc(100vw - 2rem));
+  max-height: min(88vh, 820px);
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--cq-line);
+  border-top: 5px solid #e87a2f;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--cq-ink);
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24);
+  margin: auto;
+}
+
+.addon-dialog__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.addon-dialog__head h1 {
+  margin: 0.2rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+  color: var(--cq-ink);
+}
+
+.addon-dialog__close {
+  border: 1px solid var(--cq-line);
+  background: #f8fafc;
+  color: var(--cq-ink);
+  border-radius: 4px;
+  padding: 0.35rem 0.65rem;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.addon-dialog__value-strip {
+  background: #fff8f2;
+  border: 1px solid #fed7aa;
+  border-left: 4px solid #e87a2f;
+  border-radius: 4px;
+  padding: 0.85rem 1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.addon-dialog__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 0.9rem;
+}
+
+.addon-option-card {
+  border: 1px solid var(--cq-line);
+  border-radius: 6px;
+  padding: 1rem;
+  background: #f8fafc;
+  display: grid;
+  gap: 0.6rem;
+  align-content: space-between;
+}
+
+.addon-option-card--featured {
+  border-color: #047857;
+  background: #f2fbf7;
+  box-shadow: inset 0 0 0 1px #047857;
+}
+
+.addon-option-card__price {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--cq-ink);
+}
+
+.addon-dialog__billing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #f1f5f9;
+  border-radius: 4px;
+  font-size: 0.88rem;
+}
+
+.addon-dialog__billing label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.addon-token-box {
+  padding: 0.9rem 1rem;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  border-radius: 6px;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.addon-token-code {
+  display: inline-block;
+  padding: 0.35rem 0.65rem;
+  background: #ffffff;
+  border: 1px dashed #047857;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: #065f46;
+}

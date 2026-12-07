@@ -3,6 +3,7 @@ import {
   ForgotPasswordPage,
   PORTAL_URLS,
   ReportsPanel,
+  SettlementsPanel,
   StaffReturn,
   WalletsPanel,
 } from "@cyvra/staff-web";
@@ -28,6 +29,7 @@ function AccountsLayout() {
   const links = [
     { to: "/desk", label: "Dashboard", end: true },
     { to: "/desk/wallets", label: "Wallets & ledger" },
+    { to: "/desk/settlements", label: "Settlements" },
     { to: "/desk/reports", label: "Reports" },
   ];
 
@@ -100,6 +102,16 @@ export function App() {
           <Route path="/desk" element={<AccountsDeskGuard />}>
             <Route index element={<DashboardPage />} />
             <Route path="wallets" element={<WalletsPanel />} />
+            <Route
+              path="settlements"
+              element={
+                <SettlementsPanel
+                  kicker="Finance Clearing Desk"
+                  title="Auction settlements & Erase fees"
+                  lead="Capture winning bidder escrow holds, deduct deferred CYVRA ERASE fees, and release seller payouts."
+                />
+              }
+            />
             <Route
               path="reports"
               element={

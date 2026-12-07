@@ -16,6 +16,9 @@ interface DashboardData {
     walletsFrozen: number;
     auctionsLive: number;
     allowlistPending: number;
+    compliancePending?: number;
+    addonsPending?: number;
+    settlementsPending?: number;
     cyvoriqApprovalsPending: number;
   };
 }
@@ -76,7 +79,14 @@ export function DashboardPage() {
           <article>
             <h2>CYVORIQ approvals outstanding</h2>
             <p className="staff-metric">{m.cyvoriqApprovalsPending}</p>
-            <Link to="/desk/compliance">Compliance lookup →</Link>
+            <div>
+              <Link to="/desk/kyc">KYC</Link> · <Link to="/desk/compliance">Corporate</Link>
+            </div>
+          </article>
+          <article>
+            <h2>Pricing &amp; Erase fees</h2>
+            <p className="staff-metric">{m.addonsPending ?? 0}</p>
+            <Link to="/desk/pricing">Edit rates →</Link>
           </article>
           <article>
             <h2>Registered accounts</h2>
@@ -95,8 +105,14 @@ export function DashboardPage() {
             <h2>Approvals outstanding</h2>
             <p className="staff-metric">{m.cyvoriqApprovalsPending}</p>
             <div>
-              <Link to="/desk/kyc">KYC</Link> · <Link to="/desk/verification">Devices</Link>
+              <Link to="/desk/kyc">KYC</Link> · <Link to="/desk/compliance">Corporate</Link> ·{" "}
+              <Link to="/desk/verification">Devices</Link>
             </div>
+          </article>
+          <article>
+            <h2>Active Erase add-ons</h2>
+            <p className="staff-metric">{m.addonsPending ?? 0}</p>
+            <Link to="/desk/pricing">Pricing &amp; Erase fees →</Link>
           </article>
           <article>
             <h2>Authorized devices</h2>

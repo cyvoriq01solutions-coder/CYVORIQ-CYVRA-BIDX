@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": true,
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   "observability": {
     "enabled": true,
     "traces": {
@@ -17,6 +20,9 @@
       "name": "cyvra-bidx-api-staging",
       "workers_dev": true,
       "preview_urls": true,
+      "triggers": {
+        "crons": ["*/5 * * * *"]
+      },
       "vars": {
         "RESEND_FROM": "CYVRA BidX <noreply@otp.cyvoriq.in>",
         "JWT_ACCESS_TTL": "15m",

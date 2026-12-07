@@ -159,7 +159,7 @@ export function WalletsPanel({
             <tr>
               <th>User</th>
               <th>Role</th>
-              <th>Balance</th>
+              <th>Balance / Held / Available</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -170,7 +170,12 @@ export function WalletsPanel({
                 <td>{w.user?.email ?? w.userId}</td>
                 <td>{w.user?.role ?? "—"}</td>
                 <td>
-                  ₹{w.balance} {w.currency}
+                  <strong>
+                    ₹{w.balance} {w.currency}
+                  </strong>
+                  <div style={{ fontSize: "0.78rem", opacity: 0.85 }}>
+                    Held: ₹{w.heldBalance ?? "0.00"} · Avail: ₹{w.availableBalance ?? w.balance}
+                  </div>
                 </td>
                 <td>
                   <span
@@ -216,7 +221,9 @@ export function WalletsPanel({
             <div>
               <p className="staff-kicker">Wallet ledger</p>
               <h2 style={{ margin: 0 }}>
-                {selected.user?.email ?? selected.userId} · ₹{selected.balance} {selected.currency}
+                {selected.user?.email ?? selected.userId} · ₹{selected.balance} {selected.currency}{" "}
+                (Held ₹{selected.heldBalance ?? "0.00"} · Avail ₹
+                {selected.availableBalance ?? selected.balance})
               </h2>
             </div>
             <button

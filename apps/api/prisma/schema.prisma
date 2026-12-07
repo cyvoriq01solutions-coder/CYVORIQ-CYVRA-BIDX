@@ -126,6 +126,7 @@ model User {
   auctionsAsSeller Auction[]
   bids          Bid[]
   wallet        Wallet?
+  deviceAddons  DeviceAddonOrder[]
   reviewedDevices Device[] @relation("DeviceReviewedBy")
   allowlistCreated AdminAllowlist[] @relation("AllowlistCreatedBy")
 
@@ -238,11 +239,14 @@ model Device {
   adminNotes           String?
   physicalRequired     Boolean        @default(false)
   physicalCompleted    Boolean        @default(false)
+  diagnosticVerified   Boolean        @default(false)
+  eraseCertified       Boolean        @default(false)
   reviewedById         String?
   reviewedBy           User?          @relation("DeviceReviewedBy", fields: [reviewedById], references: [id])
   reviewedAt           DateTime?
   images               DeviceImage[]
   evidence             DeviceEvidence[]
+  addons               DeviceAddonOrder[]
   auction              Auction?
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt
@@ -257,6 +261,7 @@ model DeviceImage {
   deviceId  String
   device    Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   url       String
+  r2Key     String?
   label     String?
   createdAt DateTime @default(now())
 
@@ -266,15 +271,19 @@ model DeviceImage {
 
 model DeviceEvidence {
   id          String       @id @default(uuid())
-  deviceId    String
-  device      Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
-  type        EvidenceType
-  fileName    String
-  contentType String
-  // Phase 1: store small PDFs/images as base64; videos prefer external URL in url field
-  dataBase64  String?
-  url         String?
-  label       String?
+  deviceId       String
+  device         Device             @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type           EvidenceType
+  reportKind     EvidenceReportKind @default(GENERAL_AUDIT)
+  fileName       String
+  contentType    String
+  // Store binaries in Cloudflare R2 when EVIDENCE_BUCKET is bound; dataBase64 acts as fallback
+  dataBase64     String?
+  url            String?
+  r2Key          String?
+  label          String?
+  certificateRef String?
+  sha256         String?
   createdAt   DateTime     @default(now())
 
   @@index([deviceId])
@@ -311,6 +320,11 @@ model Auction {
   winningBidId           String?       @unique
   winningBid             Bid?          @relation("AuctionWinningBid", fields: [winningBidId], references: [id])
   bids                   Bid[]         @relation("AuctionBids")
+  settlementStatus       SettlementStatus @default(PENDING)
+  settledAt              DateTime?
+  platformFeeInr         Decimal?      @db.Decimal(12, 2)
+  addonFeeInr            Decimal?      @db.Decimal(12, 2)
+  sellerPayoutInr        Decimal?      @db.Decimal(12, 2)
   createdAt              DateTime      @default(now())
   updatedAt              DateTime      @updatedAt
 
@@ -336,6 +350,7 @@ model Wallet {
   userId    String       @unique
   user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   balance   Decimal      @default(0) @db.Decimal(14, 2)
+  heldBalance Decimal    @default(0) @db.Decimal(14, 2)
   currency  String       @default("INR")
   status    WalletStatus @default(ACTIVE)
   createdAt DateTime     @default(now())
@@ -359,4 +374,80 @@ model WalletTransaction {
 
   @@index([walletId])
   @@map("wallet_transactions")
+}
+
+enum EraseAddonProduct {
+  CYVRA_ERASE_LAPTOPS
+  CYVRA_ERASE_MOBILE
+}
+
+enum EraseAddonMode {
+  SELF_RUN
+  MANAGED_HUB
+  DECLINED
+}
+
+enum EraseAddonStatus {
+  OFFERED
+  TOKEN_ISSUED
+  HUB_SCHEDULED
+  CERTIFICATE_RECEIVED
+  WAIVED
+  DECLINED
+  SETTLED
+}
+
+enum EvidenceReportKind {
+  GENERAL_AUDIT
+  REPORT_A
+  REPORT_D
+  REPORT_S
+  REPORT_1
+  FINAL_REPORT
+}
+
+enum SettlementStatus {
+  PENDING
+  SETTLED
+  FAILED
+  WAIVED
+}
+
+model AddonPricingConfig {
+  id          String            @id @default(uuid())
+  product     EraseAddonProduct
+  mode        EraseAddonMode
+  feeInr      Decimal           @db.Decimal(10, 2)
+  currency    String            @default("INR")
+  title       String
+  description String
+  portalUrl   String
+  active      Boolean           @default(true)
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([product, mode])
+  @@map("addon_pricing_configs")
+}
+
+model DeviceAddonOrder {
+  id              String             @id @default(uuid())
+  deviceId        String
+  device          Device             @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  sellerId        String
+  seller          User               @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  product         EraseAddonProduct
+  mode            EraseAddonMode
+  status          EraseAddonStatus   @default(OFFERED)
+  billingType     String             @default("DEDUCT_AT_SETTLEMENT")
+  feeInr          Decimal            @default(0) @db.Decimal(10, 2)
+  activationToken String?            @unique
+  certificateRef  String?
+  reportKind      EvidenceReportKind?
+  notes           String?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([deviceId])
+  @@index([sellerId])
+  @@map("device_addon_orders")
 }

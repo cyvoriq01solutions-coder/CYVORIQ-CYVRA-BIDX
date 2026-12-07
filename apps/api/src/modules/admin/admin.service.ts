@@ -12,6 +12,7 @@ export const REPORT_CATALOG = [
   { key: "users-summary", title: "Registered users summary", audience: "SUPER" },
   { key: "wallets", title: "Wallet balances (pre-escrow)", audience: "ACCOUNTS / SUPER" },
   { key: "auctions", title: "Auctions overview", audience: "SUPER / TECH" },
+  { key: "erase-addons", title: "CYVRA ERASE add-on orders", audience: "ACCOUNTS / SUPER / TECH" },
 ] as const;
 
 export async function requireSuper(userId: string) {
@@ -35,6 +36,9 @@ export async function getDashboard(userId: string) {
     walletsFrozen,
     auctionsLive,
     allowlistPending,
+    compliancePending,
+    addonsPending,
+    settlementsPending,
   ] = await Promise.all([
     prisma.user.count({ where: { role: { in: ["INDIVIDUAL", "BUYER", "SELLER", "CORPORATE"] } } }),
     prisma.seller.count({ where: { kycStatus: "PENDING" } }),
@@ -46,6 +50,9 @@ export async function getDashboard(userId: string) {
     prisma.wallet.count({ where: { status: "FROZEN" } }),
     prisma.auction.count({ where: { status: "PUBLISHED" } }),
     prisma.adminAllowlist.count({ where: { claimedAt: null } }),
+    prisma.organization.count({ where: { complianceStatus: "PENDING" } }),
+    prisma.deviceAddonOrder.count({ where: { status: { in: ["TOKEN_ISSUED", "HUB_SCHEDULED"] } } }),
+    prisma.auction.count({ where: { status: "CLOSED", settlementStatus: "PENDING", winningBidId: { not: null } } }),
   ]);
 
   return {
@@ -65,7 +72,10 @@ export async function getDashboard(userId: string) {
       walletsFrozen,
       auctionsLive,
       allowlistPending,
-      cyvoriqApprovalsPending: kycPending + devicesAwaiting,
+      compliancePending,
+      addonsPending,
+      settlementsPending,
+      cyvoriqApprovalsPending: kycPending + compliancePending + devicesAwaiting,
     },
   };
 }
@@ -229,6 +239,34 @@ const reportBuilders: Record<string, (generatedAt: string) => Promise<ReportData
         `${r.device.manufacturer} ${r.device.model}`,
         r.device.owner.email,
         r.device.status,
+        r.createdAt.toISOString(),
+      ]),
+    };
+  },
+  "erase-addons": async (generatedAt) => {
+    const rows = await prisma.deviceAddonOrder.findMany({
+      include: {
+        device: { select: { manufacturer: true, model: true, serialNumber: true } },
+        seller: { select: { email: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 2000,
+    });
+    return {
+      key: "erase-addons",
+      title: "CYVRA ERASE add-on orders",
+      generatedAt,
+      columns: ["orderId", "product", "mode", "status", "billingType", "feeInr", "sellerEmail", "device", "certificateRef", "createdAt"],
+      rows: rows.map((r) => [
+        r.id,
+        r.product,
+        r.mode,
+        r.status,
+        r.billingType,
+        r.feeInr.toString(),
+        r.seller.email,
+        `${r.device.manufacturer} ${r.device.model}`,
+        r.certificateRef ?? r.activationToken ?? "",
         r.createdAt.toISOString(),
       ]),
     };

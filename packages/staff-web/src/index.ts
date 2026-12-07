@@ -12,4 +12,5 @@ export {
 export { ForgotPasswordPage } from "./ForgotPasswordPage.js";
 export { PORTAL_URLS, StaffReturn } from "./StaffReturn.js";
 export { ReportsPanel, type ReportMeta, type ReportPayload } from "./ReportsPanel.js";
+export { SettlementsPanel } from "./SettlementsPanel.js";
 export { WalletsPanel } from "./WalletsPanel.js";

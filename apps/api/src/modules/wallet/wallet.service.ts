@@ -25,10 +25,13 @@ export async function serializeWallet(walletId: string) {
       txns: { orderBy: { createdAt: "desc" }, take: 50 },
     },
   });
+  const available = Math.max(0, Number(wallet.balance) - Number(wallet.heldBalance));
   return {
     id: wallet.id,
     userId: wallet.userId,
     balance: wallet.balance.toString(),
+    heldBalance: wallet.heldBalance.toString(),
+    availableBalance: available.toFixed(2),
     currency: wallet.currency,
     status: wallet.status,
     user: wallet.user,
@@ -56,14 +59,19 @@ export async function listWallets() {
     include: { user: { select: { id: true, email: true, role: true } } },
     orderBy: { updatedAt: "desc" },
   });
-  return wallets.map((w) => ({
-    id: w.id,
-    userId: w.userId,
-    balance: w.balance.toString(),
-    currency: w.currency,
-    status: w.status,
-    user: w.user,
-  }));
+  return wallets.map((w) => {
+    const available = Math.max(0, Number(w.balance) - Number(w.heldBalance));
+    return {
+      id: w.id,
+      userId: w.userId,
+      balance: w.balance.toString(),
+      heldBalance: w.heldBalance.toString(),
+      availableBalance: available.toFixed(2),
+      currency: w.currency,
+      status: w.status,
+      user: w.user,
+    };
+  });
 }
 
 export async function adjustWallet(input: AdjustWalletInput, createdById: string) {
@@ -81,10 +89,15 @@ export async function adjustWallet(input: AdjustWalletInput, createdById: string
 
   const amount = input.amount;
   const current = Number(wallet.balance);
-  const nextBalance = input.type === "CREDIT" ? current + amount : current - amount;
-  if (nextBalance < 0) {
-    throw new DomainError("WALLET_INSUFFICIENT", "Insufficient wallet balance.", 409);
+  const available = current - Number(wallet.heldBalance);
+  if (input.type === "DEBIT" && available < amount) {
+    throw new DomainError(
+      "WALLET_INSUFFICIENT",
+      "Insufficient available wallet balance (funds may be held on active bids).",
+      409,
+    );
   }
+  const nextBalance = input.type === "CREDIT" ? current + amount : current - amount;
 
   const updated = await prisma.$transaction(async (tx) => {
     const w = await tx.wallet.update({

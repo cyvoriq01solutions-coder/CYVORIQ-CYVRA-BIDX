@@ -98,3 +98,15 @@ auctionRouter.post("/:auctionId/close", requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+auctionRouter.post("/:auctionId/settle", requireAuth, requireRole("ADMIN", "ACCOUNTS"), async (req, res, next) => {
+  try {
+    const settled = await auctionService.settleAuction(
+      req.params.auctionId as string,
+      req.user!.sub
+    );
+    res.status(200).json({ success: true, data: settled });
+  } catch (err) {
+    next(err);
+  }
+});

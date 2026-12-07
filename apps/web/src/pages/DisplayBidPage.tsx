@@ -32,6 +32,15 @@ function lotImageUrl(lot: PublicLot): string | null {
   return `${API_URL}${first.url}`;
 }
 
+function formatRemaining(endTime: string): string {
+  const diffMs = new Date(endTime).getTime() - Date.now();
+  if (diffMs <= 0) return "Ended";
+  const hrs = Math.floor(diffMs / 3600_000);
+  const mins = Math.floor((diffMs % 3600_000) / 60_000);
+  if (hrs >= 24) return `${Math.floor(hrs / 24)}d ${hrs % 24}h left`;
+  return `${hrs}h ${mins}m left`;
+}
+
 function PublicHeader() {
   return (
     <nav className="landing__nav" style={{ borderBottom: "1px solid var(--cq-line)", background: "#fff" }}>
@@ -51,13 +60,14 @@ function PublicHeader() {
   );
 }
 
-/** Public live catalog showcase of verified CYVRA BidX auction lots. */
+/** Public live catalog showcase of verified CYVRA BidX auction lots with two-tier Erase & XCQC seals. */
 export function DisplayBidCatalogPage() {
   const [lots, setLots] = useState<PublicLot[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<DeviceCategory | "ALL">("ALL");
+  const [eraseOnly, setEraseOnly] = useState(false);
 
   useEffect(() => {
     void apiFetch<PublicLot[]>("/api/v1/auctions/catalog", {}, { auth: false })
@@ -70,12 +80,13 @@ export function DisplayBidCatalogPage() {
     const q = query.trim().toLowerCase();
     return lots.filter((lot) => {
       if (category !== "ALL" && lot.device.category !== category) return false;
+      if (eraseOnly && !lot.device.eraseCertified) return false;
       if (!q) return true;
       return `${lot.device.manufacturer} ${lot.device.model} ${lot.device.category}`
         .toLowerCase()
         .includes(q);
     });
-  }, [lots, query, category]);
+  }, [lots, query, category, eraseOnly]);
 
   return (
     <div className="portal">
@@ -86,8 +97,8 @@ export function DisplayBidCatalogPage() {
             <p className="portal-kicker">Public Showcase</p>
             <h1>Display Bid · Verified Lots</h1>
             <p className="portal-lead">
-              Every device in this catalog is graded by CYVORIQ staff after remote or physical
-              verification. Register as a verified bidder to place bids.
+              Every lot is reviewed by CYVORIQ Tech Admin and displays honest diagnostic vs. data
+              sanitization badges (XCQC Diagnostic Verified vs. CYVRA Erase™ Sanitized).
             </p>
           </div>
           <div className="portal-page__actions">
@@ -126,6 +137,14 @@ export function DisplayBidCatalogPage() {
                 <option value="PERIPHERAL">Peripherals</option>
               </select>
             </label>
+            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", alignSelf: "end" }}>
+              <input
+                type="checkbox"
+                checked={eraseOnly}
+                onChange={(e) => setEraseOnly(e.target.checked)}
+              />
+              CYVRA Erase™ Sanitized only
+            </label>
           </div>
         </div>
 
@@ -153,7 +172,7 @@ export function DisplayBidCatalogPage() {
                       <CategoryArtwork category={lot.device.category} />
                     )}
                     {lot.device.certGrade && (
-                      <span className="catalog-card__badge">{lot.device.certGrade}</span>
+                      <span className="catalog-card__badge">Grade {lot.device.certGrade}</span>
                     )}
                   </div>
                   <div className="catalog-card__body">
@@ -161,6 +180,14 @@ export function DisplayBidCatalogPage() {
                     <h2>
                       {lot.device.manufacturer} {lot.device.model}
                     </h2>
+                    <div className="trust-badges">
+                      {lot.device.diagnosticVerified && (
+                        <span className="trust-badge trust-badge--diag">XCQC Verified</span>
+                      )}
+                      {lot.device.eraseCertified && (
+                        <span className="trust-badge trust-badge--erase">CYVRA Erase™</span>
+                      )}
+                    </div>
                     <div className="catalog-card__stats">
                       <div>
                         <span className="muted">Current bid</span>
@@ -172,7 +199,7 @@ export function DisplayBidCatalogPage() {
                       </div>
                     </div>
                     <p className="muted" style={{ margin: 0 }}>
-                      Closes {new Date(lot.endTime).toLocaleDateString()}
+                      {formatRemaining(lot.endTime)} · Closes {new Date(lot.endTime).toLocaleDateString()}
                     </p>
                     <div className="portal-page__actions" style={{ marginTop: "0.75rem" }}>
                       <Link className="portal__btn portal__btn--ghost" to={`/display-bid/${lot.id}`}>
@@ -193,7 +220,7 @@ export function DisplayBidCatalogPage() {
   );
 }
 
-/** Public detail view for a single verified Display Bid lot. */
+/** Public detail view for a single verified Display Bid lot showing honest diagnostic vs erase proof. */
 export function DisplayBidLotPage() {
   const { lotId } = useParams<{ lotId: string }>();
   const [lot, setLot] = useState<PublicLot | null>(null);
@@ -220,11 +247,19 @@ export function DisplayBidLotPage() {
             <header className="portal-page__header" style={{ marginBottom: 0 }}>
               <div>
                 <p className="portal-kicker">
-                  {lot.device.category} · {lot.device.grade ? `Grade ${lot.device.grade}` : "Verified"}
+                  {lot.device.category} · Grade {lot.device.certGrade}
                 </p>
                 <h1>
                   {lot.device.manufacturer} {lot.device.model}
                 </h1>
+                <div className="trust-badges" style={{ marginTop: "0.45rem" }}>
+                  {lot.device.diagnosticVerified && (
+                    <span className="trust-badge trust-badge--diag">XCQC Diagnostic Verified</span>
+                  )}
+                  {lot.device.eraseCertified && (
+                    <span className="trust-badge trust-badge--erase">CYVRA Erase™ Sanitized</span>
+                  )}
+                </div>
               </div>
               <div className="portal-page__actions">
                 <Link className="portal__btn portal__btn--primary" to="/bid/register">
@@ -250,25 +285,40 @@ export function DisplayBidLotPage() {
                 <p className="portal-stat">₹{lot.bidIncrement}</p>
               </div>
               <div>
-                <span className="muted">XCQC / evidence files</span>
-                <p className="portal-stat">{lot.device.evidence.length}</p>
+                <span className="muted">Time remaining</span>
+                <p className="portal-stat">{formatRemaining(lot.endTime)}</p>
               </div>
             </div>
 
             <div>
-              <h2>Verification & condition notes</h2>
+              <h2>Verification &amp; condition notes</h2>
               <p className="portal-lead">
-                {lot.device.conditionNotes ?? "Verified hardware lot inspected under CYVORIQ XCQC workflow."}
+                {lot.device.conditionNotes ??
+                  "Verified hardware lot inspected under CYVORIQ XCQC workflow."}
               </p>
               {lot.device.accessories && (
                 <p className="muted" style={{ marginTop: "0.35rem" }}>
                   Included accessories: {lot.device.accessories}
                 </p>
               )}
-              <p className="muted" style={{ marginTop: "0.5rem" }}>
-                Auction window: {new Date(lot.startTime).toLocaleString()} —{" "}
-                {new Date(lot.endTime).toLocaleString()}
-              </p>
+              {lot.device.priceRangeMin && lot.device.priceRangeMax && (
+                <p className="muted">
+                  Reference valuation band: ₹{lot.device.priceRangeMin} – ₹{lot.device.priceRangeMax}
+                </p>
+              )}
+            </div>
+
+            <div>
+              <h2>Attached certificates &amp; evidence ({lot.device.evidence.length})</h2>
+              <ul className="evidence-list">
+                {lot.device.evidence.map((ev) => (
+                  <li key={ev.id}>
+                    <strong>{ev.type}</strong>
+                    {ev.reportKind ? ` [${ev.reportKind}]` : ""} — {ev.fileName}
+                    {ev.certificateRef ? ` · Ref: ${ev.certificateRef}` : ""}
+                  </li>
+                ))}
+              </ul>
             </div>
           </section>
         )}

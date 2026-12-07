@@ -138,6 +138,8 @@ jobs:
           echo ""
           curl -sf --retry 4 --retry-delay 3 --retry-all-errors https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev/api/v1/auctions/catalog
           echo ""
+          curl -sf --retry 4 --retry-delay 3 --retry-all-errors https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev/api/v1/pricing/addons
+          echo ""
 
   deploy-web-staging:
     runs-on: ubuntu-latest

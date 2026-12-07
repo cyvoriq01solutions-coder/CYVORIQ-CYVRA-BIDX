@@ -8,6 +8,8 @@ interface DashboardData {
     walletsActive: number;
     walletsFrozen: number;
     auctionsLive: number;
+    settlementsPending?: number;
+    addonsPending?: number;
     usersTotal: number;
   };
 }
@@ -53,8 +55,14 @@ export function DashboardPage() {
             <Link to="/desk/wallets">Review frozen accounts →</Link>
           </article>
           <article>
-            <h2>Live auctions (escrow queue)</h2>
+            <h2>Pending settlements</h2>
+            <p className="staff-metric">{m.settlementsPending ?? 0}</p>
+            <Link to="/desk/settlements">Execute settlements →</Link>
+          </article>
+          <article>
+            <h2>Live auctions</h2>
             <p className="staff-metric">{m.auctionsLive}</p>
+            <Link to="/desk/settlements">Inspect auction clearing →</Link>
           </article>
           <article>
             <h2>Platform accounts</h2>

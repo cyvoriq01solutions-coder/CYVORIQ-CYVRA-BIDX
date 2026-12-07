@@ -97,10 +97,12 @@ export interface DeviceEvidence {
     id: string;
     deviceId: string;
     type: EvidenceType;
+    reportKind?: EvidenceReportKind;
     fileName: string;
     contentType: string;
     url: string | null;
     label: string | null;
+    certificateRef?: string | null;
     hasData: boolean;
     createdAt: string;
 }
@@ -121,9 +123,18 @@ export interface Device {
     adminNotes?: string | null;
     physicalRequired?: boolean;
     physicalCompleted?: boolean;
+    diagnosticVerified?: boolean;
+    eraseCertified?: boolean;
     reviewedAt?: string | null;
+    owner?: {
+        id: string;
+        email: string;
+        role: UserRole;
+    };
     images?: DeviceImage[];
     evidence?: DeviceEvidence[];
+    addons?: DeviceAddonOrder[];
+    applicableAddonProduct?: EraseAddonProduct | null;
 }
 export interface GradePriceRange {
     id: string;
@@ -146,6 +157,11 @@ export interface Auction {
     currentHighestBid: string | null;
     currentHighestBidderId: string | null;
     winningBidId: string | null;
+    settlementStatus?: SettlementStatus;
+    settledAt?: string | null;
+    platformFeeInr?: string | null;
+    addonFeeInr?: string | null;
+    sellerPayoutInr?: string | null;
 }
 export interface Bid {
     id: string;
@@ -160,6 +176,8 @@ export interface Wallet {
     id: string;
     userId: string;
     balance: string;
+    heldBalance?: string;
+    availableBalance?: string;
     currency: string;
     status: WalletStatus;
 }
@@ -209,6 +227,8 @@ export interface PublicLot {
         accessories: string | null;
         grade: DeviceGrade | null;
         certGrade: string;
+        diagnosticVerified?: boolean;
+        eraseCertified?: boolean;
         priceRangeMin: string | null;
         priceRangeMax: string | null;
         images: Array<{
@@ -225,9 +245,44 @@ export interface PublicLot {
         evidence: Array<{
             id: string;
             type: EvidenceType;
+            reportKind?: EvidenceReportKind;
             fileName: string;
             url: string | null;
             label: string | null;
+            certificateRef?: string | null;
         }>;
     };
+}
+export type EraseAddonProduct = "CYVRA_ERASE_LAPTOPS" | "CYVRA_ERASE_MOBILE";
+export type EraseAddonMode = "SELF_RUN" | "MANAGED_HUB" | "DECLINED";
+export type EraseAddonStatus = "OFFERED" | "TOKEN_ISSUED" | "HUB_SCHEDULED" | "CERTIFICATE_RECEIVED" | "WAIVED" | "DECLINED" | "SETTLED";
+export type EvidenceReportKind = "GENERAL_AUDIT" | "REPORT_A" | "REPORT_D" | "REPORT_S" | "REPORT_1" | "FINAL_REPORT";
+export type SettlementStatus = "PENDING" | "SETTLED" | "FAILED" | "WAIVED";
+export interface AddonPricingConfig {
+    id: string;
+    product: EraseAddonProduct;
+    mode: EraseAddonMode;
+    feeInr: string;
+    currency: string;
+    title: string;
+    description: string;
+    portalUrl: string;
+    active: boolean;
+}
+export interface DeviceAddonOrder {
+    id: string;
+    deviceId: string;
+    sellerId: string;
+    product: EraseAddonProduct;
+    mode: EraseAddonMode;
+    status: EraseAddonStatus;
+    billingType: "DEDUCT_AT_SETTLEMENT" | "WALLET";
+    feeInr: string;
+    activationToken: string | null;
+    certificateRef: string | null;
+    reportKind: EvidenceReportKind | null;
+    notes: string | null;
+    portalUrl?: string;
+    createdAt: string;
+    updatedAt: string;
 }
