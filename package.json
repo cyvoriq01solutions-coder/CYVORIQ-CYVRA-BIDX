@@ -10,10 +10,14 @@
   "scripts": {
     "dev:api": "npm run dev --workspace=apps/api",
     "dev:web": "npm run dev --workspace=apps/web",
+    "dev:admin": "npm run dev --workspace=apps/admin",
+    "dev:accounts": "npm run dev --workspace=apps/accounts",
     "build:api": "npm run build --workspace=packages/shared && npm run db:generate --workspace=apps/api && npm run build --workspace=apps/api",
-    "build:web": "npm run build --workspace=apps/web",
+    "build:web": "npm run build --workspace=packages/shared && npm run build --workspace=apps/web",
+    "build:admin": "npm run build --workspace=packages/shared && npm run build --workspace=apps/admin",
+    "build:accounts": "npm run build --workspace=packages/shared && npm run build --workspace=apps/accounts",
     "build": "npm run build:api",
-    "build:all": "npm run build:api && npm run build:web",
+    "build:all": "npm run build:api && npm run build --workspace=apps/web && npm run build --workspace=apps/admin && npm run build --workspace=apps/accounts",
     "start": "npm run start --workspace=apps/api",
     "deploy:web": "npm run build:web && npm run deploy --workspace=apps/web",
     "cf:preview": "npm run build:web && npm run cf:preview --workspace=apps/web",
@@ -23,7 +27,7 @@
     "db:push": "npm run db:push --workspace=apps/api",
     "db:seed": "npm run db:seed --workspace=apps/api",
     "lint": "npm run lint --workspace=apps/api && npm run lint --workspace=apps/web",
-    "typecheck": "npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web"
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=packages/staff-web && npm run typecheck --workspace=apps/api && npm run typecheck --workspace=apps/web && npm run typecheck --workspace=apps/admin && npm run typecheck --workspace=apps/accounts"
   },
   "engines": {
     "node": ">=20"

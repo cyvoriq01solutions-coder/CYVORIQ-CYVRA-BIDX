@@ -601,3 +601,85 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---- Display Bid catalog & public entry doors ---- */
+
+.door-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1.15rem;
+}
+
+.catalog-card {
+  background: var(--cq-surface);
+  border: 1px solid var(--cq-line);
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.catalog-card__media {
+  position: relative;
+  height: 165px;
+  background: linear-gradient(135deg, #eef4fa, #f9fbff);
+  display: grid;
+  place-items: center;
+  border-bottom: 1px solid var(--cq-line);
+}
+
+.catalog-card__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.catalog-card__thumb-fallback {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  color: var(--cq-blue-deep);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.catalog-card__badge {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  background: var(--cq-blue-deep);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+}
+
+.catalog-card__body {
+  padding: 1rem 1.1rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.catalog-card__body h2 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--cq-ink);
+}
+
+.catalog-card__stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.catalog-card__stats > div {
+  display: grid;
+  gap: 0.1rem;
+}

@@ -55,6 +55,9 @@ export function LandingPage() {
             <a href="#journey">How it works</a>
             <a href="#who">Who it is for</a>
             <a href="#trust">Trust</a>
+            <Link to="/display-bid">Display Bid</Link>
+            <Link to="/sell">Sell</Link>
+            <Link to="/bid">Bid</Link>
             <Link to="/login" className="landing__nav-cta">
               Sign in
             </Link>
@@ -73,11 +76,14 @@ export function LandingPage() {
             evidence-backed listings, remote authorization, and live bidding.
           </p>
           <div className="landing__cta-row">
-            <Link to="/register?type=individual" className="landing__btn landing__btn--primary">
-              Start as Individual
+            <Link to="/display-bid" className="landing__btn landing__btn--primary">
+              Explore Display Bid
             </Link>
-            <Link to="/register?type=enterprise" className="landing__btn landing__btn--secondary">
-              Enterprise access
+            <Link to="/sell" className="landing__btn landing__btn--secondary">
+              Sell devices
+            </Link>
+            <Link to="/bid" className="landing__btn landing__btn--secondary">
+              Bid on inventory
             </Link>
           </div>
         </div>
@@ -185,9 +191,8 @@ export function LandingPage() {
           </div>
           <div className="landing__footer-right">
             <span>{new Date().getFullYear()}</span>
-            <Link to="/admin/login" className="landing__admin-btn">
-              Admin
-            </Link>
+            <Link to="/terms">Terms</Link>
+            <Link to="/privacy">Privacy</Link>
           </div>
         </div>
       </footer>

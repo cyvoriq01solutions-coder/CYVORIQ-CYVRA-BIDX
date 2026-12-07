@@ -1,59 +1,72 @@
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext.js";
 import { ApiClientError } from "../../lib/api.js";
 
-export function HomeOtpPage() {
-  const { user, lastOtpStub, verifyOtp, portalPathFor } = useAuth();
+/** Email 6-digit OTP verification view supporting resend delivery and post-verify routing. */
+export function HomeOtpPage({ shell = false }: { shell?: boolean }) {
+  const { user, lastOtpStub, verifyOtp, resendOtp, portalPathFor } = useAuth();
   const navigate = useNavigate();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  if (user?.otpVerified) {
-    return (
-      <div className="portal-page">
-        <h1>Phone verified</h1>
-        <p className="portal-lead">OTP stub already completed for this account.</p>
-        <Link className="portal__btn portal__btn--primary" to={portalPathFor(user.role)}>
-          Continue to dashboard
-        </Link>
-      </div>
-    );
-  }
+  const [resending, setResending] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setInfo(null);
     setBusy(true);
     try {
-      const next = await verifyOtp(code.trim());
-      navigate(portalPathFor(next.role), { replace: true });
+      const updated = await verifyOtp(code.trim());
+      navigate(portalPathFor(updated.role, updated.adminKind), { replace: true });
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : "OTP verification failed");
+      setError(err instanceof ApiClientError ? err.message : "Invalid code");
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <div className="portal-page portal-page--narrow">
-      <p className="portal-kicker">Step 2 · Email verification</p>
-      <h1>Check your inbox</h1>
+  async function onResend() {
+    setError(null);
+    setInfo(null);
+    setResending(true);
+    try {
+      const res = await resendOtp();
+      setInfo(
+        res.emailSent
+          ? `A fresh 6-digit verification code was sent to ${user?.email}.`
+          : "Verification code refreshed. Check below or server delivery logs.",
+      );
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not resend OTP");
+    } finally {
+      setResending(false);
+    }
+  }
+
+  const content = (
+    <div className={shell ? "auth-card" : "portal-page portal-page--narrow"}>
+      {shell && <img src="/logo.png" alt="CYVORIQ" className="auth-card__logo" />}
+      <p className="portal-kicker">Email verification</p>
+      <h1>Verify your email OTP</h1>
       <p className="portal-lead">
-        {lastOtpStub
-          ? "Email delivery is not configured in this environment. Use the demo code below, or enter 000000."
-          : "We sent a 6-digit code to your email. Enter it below to continue."}
+        Enter the 6-digit code sent to <strong>{user?.email ?? "your email"}</strong>.
       </p>
       {lastOtpStub && (
-        <p className="portal-alert portal-alert--info">
-          Demo stub code for this registration: <strong>{lastOtpStub}</strong>
+        <p className="portal-alert portal-alert--info" style={{ marginTop: "0.75rem" }}>
+          Test-mode OTP: <strong>{lastOtpStub}</strong>
         </p>
       )}
-      {error && <p className="portal-alert">{error}</p>}
-      <form className="portal-form" onSubmit={onSubmit}>
+      {info && (
+        <p className="portal-alert portal-alert--info" style={{ marginTop: "0.75rem" }}>
+          {info}
+        </p>
+      )}
+      <form className="auth-form" onSubmit={onSubmit} style={{ marginTop: "1rem" }}>
         <label>
-          6-digit code
+          6-digit verification code
           <input
             required
             inputMode="numeric"
@@ -61,18 +74,34 @@ export function HomeOtpPage() {
             maxLength={6}
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="000000"
+            placeholder="123456"
           />
         </label>
-        <button className="portal__btn portal__btn--primary" type="submit" disabled={busy}>
-          {busy ? "Verifying…" : "Verify OTP"}
-        </button>
+        {error && <p className="auth-form__error">{error}</p>}
+        <div className="portal-page__actions">
+          <button className="portal__btn portal__btn--primary" type="submit" disabled={busy}>
+            {busy ? "Verifying…" : "Confirm OTP"}
+          </button>
+          <button
+            type="button"
+            className="portal__btn portal__btn--ghost"
+            onClick={() => void onResend()}
+            disabled={resending}
+          >
+            {resending ? "Sending…" : "Resend OTP"}
+          </button>
+        </div>
       </form>
-      <p className="portal-lead">
-        You can skip later from Profile if needed — Phase 1 treats this as a readiness stub, not a
-        hard lock for KYC.
+      <p className="auth-card__footer">
+        <Link to={user ? portalPathFor(user.role, user.adminKind) : "/app"}>
+          Skip for now →
+        </Link>
       </p>
-      <Link to="/app">Skip for now →</Link>
     </div>
   );
+
+  if (shell) {
+    return <div className="auth-shell">{content}</div>;
+  }
+  return content;
 }

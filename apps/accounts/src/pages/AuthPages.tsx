@@ -1,10 +1,10 @@
-import { FormEvent, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../../auth/AuthContext.js";
-import { ApiClientError } from "../../lib/api.js";
-import "../../admin.css";
+import { ApiClientError, PORTAL_URLS } from "@cyvra/staff-web";
+import { useAuth } from "../auth.js";
 
-export function AdminLoginPage() {
+/** Sign-in view for authorized CYVORIQ Accounts staff and Super Admin. */
+export function AccountsLoginPage() {
   const { loginAdmin } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -18,7 +18,7 @@ export function AdminLoginPage() {
     setBusy(true);
     try {
       await loginAdmin(email.trim(), password);
-      navigate("/admin", { replace: true });
+      navigate("/desk", { replace: true });
     } catch (err) {
       setError(err instanceof ApiClientError || err instanceof Error ? err.message : "Sign-in failed");
     } finally {
@@ -27,14 +27,13 @@ export function AdminLoginPage() {
   }
 
   return (
-    <div className="admin-auth">
-      <form className="admin-auth__card" onSubmit={onSubmit}>
-        <img src="/logo.png" alt="CYVORIQ" className="admin-auth__logo" />
-        <p className="admin-auth__kicker">CYVORIQ SOLUTIONS PVT LTD</p>
-        <h1>Admin portal</h1>
-        <p className="admin-auth__lead">
-          Authorized @cyvoriq.in / @cyvoriq.com staff only. Super Admin must register first
-          (ceo@cyvoriq.com), then authorize other emails.
+    <div className="staff-auth">
+      <form className="staff-auth__card" onSubmit={onSubmit}>
+        <img src="/logo.png" alt="CYVORIQ" className="staff-auth__logo" />
+        <p className="staff-auth__kicker">CYVORIQ SOLUTIONS PVT LTD</p>
+        <h1>Accounts desk</h1>
+        <p className="staff-auth__lead">
+          Restricted to authorized Accounts and Super Admin staff (@cyvoriq.in / @cyvoriq.com).
         </p>
         <label>
           Work email
@@ -43,7 +42,7 @@ export function AdminLoginPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@cyvoriq.com"
+            placeholder="accounts@cyvoriq.in"
           />
         </label>
         <label>
@@ -56,21 +55,27 @@ export function AdminLoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && <p className="admin-auth__error">{error}</p>}
-        <button className="admin-auth__btn" type="submit" disabled={busy}>
+        {error && <p className="staff-auth__error">{error}</p>}
+        <button className="staff-btn" type="submit" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
-        <p className="admin-auth__foot">
-          First time? <Link to="/admin/register">Register authorized staff</Link>
+        <p className="staff-auth__foot">
+          <Link to="/forgot">Forgot password?</Link>
           {" · "}
-          <Link to="/">Back to CYVRA BidX</Link>
+          <Link to="/register">Register authorized staff</Link>
+        </p>
+        <p className="staff-auth__foot">
+          <a href={PORTAL_URLS.admin}>CYVRA Admin</a>
+          {" · "}
+          <a href={PORTAL_URLS.web}>CYVRA BidX</a>
         </p>
       </form>
     </div>
   );
 }
 
-export function AdminRegisterPage() {
+/** Allowlist-gated registration view for new CYVORIQ Accounts staff seats. */
+export function AccountsRegisterPage() {
   const { registerAdmin } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
@@ -89,7 +94,7 @@ export function AdminRegisterPage() {
     setBusy(true);
     try {
       await registerAdmin(email.trim(), password);
-      navigate("/admin", { replace: true });
+      navigate("/desk", { replace: true });
     } catch (err) {
       setError(
         err instanceof ApiClientError || err instanceof Error ? err.message : "Registration failed",
@@ -100,14 +105,14 @@ export function AdminRegisterPage() {
   }
 
   return (
-    <div className="admin-auth">
-      <form className="admin-auth__card" onSubmit={onSubmit}>
-        <img src="/logo.png" alt="CYVORIQ" className="admin-auth__logo" />
-        <p className="admin-auth__kicker">Staff registration</p>
-        <h1>Create admin account</h1>
-        <p className="admin-auth__lead">
-          Only emails on the Super Admin allowlist can register. Bootstrap: ceo@cyvoriq.com (SUPER).
-          Pre-seeded: techadmin@cyvoriq.com (TECH).
+    <div className="staff-auth">
+      <form className="staff-auth__card" onSubmit={onSubmit}>
+        <img src="/logo.png" alt="CYVORIQ" className="staff-auth__logo" />
+        <p className="staff-auth__kicker">Accounts registration</p>
+        <h1>Claim staff seat</h1>
+        <p className="staff-auth__lead">
+          Your @cyvoriq.in or @cyvoriq.com email must first be authorized by a Super Admin on{" "}
+          <a href={PORTAL_URLS.admin}>CYVRA Admin</a>.
         </p>
         <label>
           Authorized work email
@@ -116,7 +121,7 @@ export function AdminRegisterPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="ceo@cyvoriq.com"
+            placeholder="finance@cyvoriq.in"
           />
         </label>
         <label>
@@ -139,12 +144,12 @@ export function AdminRegisterPage() {
             onChange={(e) => setConfirm(e.target.value)}
           />
         </label>
-        {error && <p className="admin-auth__error">{error}</p>}
-        <button className="admin-auth__btn" type="submit" disabled={busy}>
-          {busy ? "Creating…" : "Create staff account"}
+        {error && <p className="staff-auth__error">{error}</p>}
+        <button className="staff-btn" type="submit" disabled={busy}>
+          {busy ? "Creating…" : "Create accounts user"}
         </button>
-        <p className="admin-auth__foot">
-          Already registered? <Link to="/admin/login">Sign in</Link>
+        <p className="staff-auth__foot">
+          Already registered? <Link to="/login">Sign in</Link>
         </p>
       </form>
     </div>

@@ -41,6 +41,9 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
           DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
           VITE_API_URL: https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev
+          VITE_WEB_URL: https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev
+          VITE_ADMIN_URL: https://cyvoriq-admin-staging.pages.dev
+          VITE_ACCOUNTS_URL: https://cyvoriq-accounts-staging.pages.dev
         run: npm run build:all
 
   neon-staging-migrate:
@@ -156,6 +159,9 @@ jobs:
       - name: Build shared package and web bundle for staging
         env:
           VITE_API_URL: https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev
+          VITE_WEB_URL: https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev
+          VITE_ADMIN_URL: https://cyvoriq-admin-staging.pages.dev
+          VITE_ACCOUNTS_URL: https://cyvoriq-accounts-staging.pages.dev
         run: |
           npm run build --workspace=packages/shared
           npm run build --workspace=apps/web
@@ -166,3 +172,80 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --env staging
+
+      - name: Smoke-check staging web portal
+        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev/ > /dev/null
+
+  deploy-admin-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy-api-staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build CYVRA Admin bundle for staging
+        env:
+          VITE_API_URL: https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev
+          VITE_WEB_URL: https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev
+          VITE_ADMIN_URL: https://cyvoriq-admin-staging.pages.dev
+          VITE_ACCOUNTS_URL: https://cyvoriq-accounts-staging.pages.dev
+        run: |
+          npm run build --workspace=packages/shared
+          npm run build --workspace=apps/admin
+
+      - name: Deploy Admin staging Pages (isolated cyvoriq-admin-staging)
+        working-directory: apps/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy dist --project-name=cyvoriq-admin-staging --branch=staging --commit-dirty=true
+
+      - name: Smoke-check staging Admin portal
+        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvoriq-admin-staging.pages.dev/ > /dev/null
+
+  deploy-accounts-staging:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy-api-staging
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build CYVRA Accounts bundle for staging
+        env:
+          VITE_API_URL: https://cyvra-bidx-api-staging.cyvoriq01solutions.workers.dev
+          VITE_WEB_URL: https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev
+          VITE_ADMIN_URL: https://cyvoriq-admin-staging.pages.dev
+          VITE_ACCOUNTS_URL: https://cyvoriq-accounts-staging.pages.dev
+        run: |
+          npm run build --workspace=packages/shared
+          npm run build --workspace=apps/accounts
+
+      - name: Deploy Accounts staging Pages (isolated cyvoriq-accounts-staging)
+        working-directory: apps/accounts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy dist --project-name=cyvoriq-accounts-staging --branch=staging --commit-dirty=true
+
+      - name: Smoke-check staging Accounts portal
+        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvoriq-accounts-staging.pages.dev/ > /dev/null

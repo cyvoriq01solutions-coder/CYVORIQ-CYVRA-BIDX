@@ -43,10 +43,16 @@ export interface PublicUser {
   otpVerified?: boolean;
 }
 
+export interface CodeDeliveryResult {
+  emailSent: boolean;
+  otpStub?: string;
+}
+
 export interface AuthResult {
   user: PublicUser;
   accessToken: string;
   refreshToken: string;
+  emailSent?: boolean;
   /** Present only in OTP stub mode for local/demo verification */
   otpStub?: string;
 }
@@ -220,4 +226,44 @@ export interface WalletTransaction {
   reference: string | null;
   createdById: string | null;
   createdAt: string;
+}
+
+export interface WalletDetail extends Wallet {
+  user?: { id: string; email: string; role: string };
+  transactions?: Array<{
+    id: string;
+    type: WalletTxnType;
+    amount: string;
+    balanceAfter: string;
+    reason: string;
+    reference: string | null;
+    createdById: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface PublicLot {
+  id: string;
+  status: AuctionStatus;
+  reservePrice: string;
+  currentHighestBid: string | null;
+  bidIncrement: string;
+  startTime: string;
+  endTime: string;
+  device: {
+    id: string;
+    category: DeviceCategory;
+    manufacturer: string;
+    model: string;
+    serialNumber: string | null;
+    conditionNotes: string | null;
+    accessories: string | null;
+    grade: DeviceGrade | null;
+    certGrade: string;
+    priceRangeMin: string | null;
+    priceRangeMax: string | null;
+    images: Array<{ id: string; url: string; label: string | null }>;
+    videos: Array<{ id: string; url: string | null; label: string | null; fileName: string }>;
+    evidence: Array<{ id: string; type: EvidenceType; fileName: string; url: string | null; label: string | null }>;
+  };
 }

@@ -1,49 +1,39 @@
-import { Navigate, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
+import { Navigate } from "react-router-dom";
 import type { UserRole } from "@cyvra/shared";
-import { useAuth, portalPathFor } from "./AuthContext.js";
+import { StaffReturn } from "@cyvra/staff-web";
+import { portalPathFor, useAuth } from "./AuthContext.js";
 
+/** Protects authenticated seller, buyer, or corporate routes and redirects staff to dedicated portals. */
 export function RequireAuth({
   roles,
-  children,
   loginPath = "/login",
+  children,
 }: {
-  roles?: UserRole[];
-  children: ReactNode;
+  roles: UserRole[];
   loginPath?: string;
+  children: ReactNode;
 }) {
-  const { user, ready } = useAuth();
-  const location = useLocation();
-
-  if (!ready) {
-    return (
-      <div className="portal-loading">
-        <p>Loading your session…</p>
-      </div>
-    );
+  const { user, ready, logout } = useAuth();
+  if (!ready) return <div className="portal__main">Loading session…</div>;
+  if (!user) return <Navigate to={loginPath} replace />;
+  if (user.role === "ADMIN" || user.role === "ACCOUNTS") {
+    return <StaffReturn portalName="CYVRA BidX Storefront" user={user} onLogout={logout} />;
   }
-
-  if (!user) {
-    return <Navigate to={loginPath} replace state={{ from: location.pathname }} />;
-  }
-
-  if (roles && !roles.includes(user.role)) {
+  if (!roles.includes(user.role)) {
     return <Navigate to={portalPathFor(user.role, user.adminKind)} replace />;
   }
-
   return <>{children}</>;
 }
 
+/** Redirects signed-in users away from public auth pages into their workspace. */
 export function RedirectIfAuthed({ children }: { children: ReactNode }) {
-  const { user, ready } = useAuth();
-  if (!ready) {
-    return (
-      <div className="portal-loading">
-        <p>Loading…</p>
-      </div>
-    );
-  }
+  const { user, ready, logout } = useAuth();
+  if (!ready) return <div className="portal__main">Loading…</div>;
   if (user) {
+    if (user.role === "ADMIN" || user.role === "ACCOUNTS") {
+      return <StaffReturn portalName="CYVRA BidX Storefront" user={user} onLogout={logout} />;
+    }
     return <Navigate to={portalPathFor(user.role, user.adminKind)} replace />;
   }
   return <>{children}</>;
