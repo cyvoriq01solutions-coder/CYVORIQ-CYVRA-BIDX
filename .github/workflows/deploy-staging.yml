@@ -174,7 +174,7 @@ jobs:
         run: npx wrangler deploy --env staging
 
       - name: Smoke-check staging web portal
-        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev/ > /dev/null
+        run: curl -sf --retry 10 --retry-delay 5 --retry-all-errors https://cyvra-bidx-web-staging.cyvoriq01solutions.workers.dev/ > /dev/null
 
   deploy-admin-staging:
     runs-on: ubuntu-latest
@@ -211,7 +211,7 @@ jobs:
         run: npx wrangler pages deploy dist --project-name=cyvoriq-admin-staging --branch=staging --commit-dirty=true
 
       - name: Smoke-check staging Admin portal
-        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvoriq-admin-staging.pages.dev/ > /dev/null
+        run: curl -sf --retry 10 --retry-delay 5 --retry-all-errors https://cyvoriq-admin-staging.pages.dev/ > /dev/null
 
   deploy-accounts-staging:
     runs-on: ubuntu-latest
@@ -248,4 +248,4 @@ jobs:
         run: npx wrangler pages deploy dist --project-name=cyvoriq-accounts-staging --branch=staging --commit-dirty=true
 
       - name: Smoke-check staging Accounts portal
-        run: curl -sf --retry 6 --retry-delay 4 --retry-all-errors https://cyvoriq-accounts-staging.pages.dev/ > /dev/null
+        run: curl -sf --retry 10 --retry-delay 5 --retry-all-errors https://cyvoriq-accounts-staging.pages.dev/ > /dev/null
