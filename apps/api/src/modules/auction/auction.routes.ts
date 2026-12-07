@@ -6,6 +6,25 @@ import { requireRole } from "../auth/middleware/require-role.js";
 
 export const auctionRouter = Router();
 
+auctionRouter.get("/catalog", async (_req, res, next) => {
+  try {
+    res.status(200).json({ success: true, data: await auctionService.listPublicCatalog() });
+  } catch (err) {
+    next(err);
+  }
+});
+
+auctionRouter.get("/catalog/:auctionId", async (req, res, next) => {
+  try {
+    res.status(200).json({
+      success: true,
+      data: await auctionService.getPublicLot(req.params.auctionId as string),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 auctionRouter.post("/", requireAuth, requireRole("INDIVIDUAL", "SELLER", "CORPORATE"), async (req, res, next) => {
   try {
     const input = createAuctionSchema.parse(req.body);

@@ -1,36 +1,12 @@
 import type { NextFunction, Request, Response } from "express";
-import { ZodError } from "zod";
-import { DomainError } from "../shared/domain-error.js";
+import { toErrorPayload } from "../http/error-payload.js";
 
 export function errorHandler(
   err: unknown,
   _req: Request,
   res: Response,
-  _next: NextFunction
+  _next: NextFunction,
 ): void {
-  if (err instanceof DomainError) {
-    res.status(err.httpStatus).json({
-      success: false,
-      error: { code: err.code, message: err.message },
-    });
-    return;
-  }
-
-  if (err instanceof ZodError) {
-    res.status(400).json({
-      success: false,
-      error: {
-        code: "VALIDATION_ERROR",
-        message: "Request validation failed.",
-        details: err.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message })),
-      },
-    });
-    return;
-  }
-
-  console.error(err);
-  res.status(500).json({
-    success: false,
-    error: { code: "INTERNAL_ERROR", message: "Something went wrong." },
-  });
+  const { status, body } = toErrorPayload(err);
+  res.status(status).json(body);
 }

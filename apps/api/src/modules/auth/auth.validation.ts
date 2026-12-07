@@ -31,6 +31,18 @@ export const verifyOtpStubSchema = z.object({
 });
 export type VerifyOtpStubInput = z.infer<typeof verifyOtpStubSchema>;
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().email(),
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email(),
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 export const adminAllowlistSchema = z.object({
   email: z.string().email(),
   adminKind: z.enum(["SUPER", "TECH", "ACCOUNTS"]),

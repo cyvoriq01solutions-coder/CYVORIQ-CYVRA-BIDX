@@ -2,10 +2,12 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import * as authService from "./auth.service.js";
 import {
+  forgotPasswordSchema,
   loginSchema,
   refreshSchema,
   registerAdminSchema,
   registerSchema,
+  resetPasswordSchema,
   verifyOtpStubSchema,
 } from "./auth.validation.js";
 import { requireAuth } from "./middleware/require-auth.js";
@@ -105,8 +107,28 @@ authRouter.post("/otp/verify", requireAuth, authAttemptLimiter, async (req, res,
 
 authRouter.post("/otp/resend", requireAuth, authAttemptLimiter, async (req, res, next) => {
   try {
-    await authService.resendOtpEmail(req.user!.sub);
-    res.status(200).json({ success: true, data: { sent: true } });
+    const data = await authService.resendOtpEmail(req.user!.sub);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post("/password/forgot", authAttemptLimiter, async (req, res, next) => {
+  try {
+    const input = forgotPasswordSchema.parse(req.body);
+    const data = await authService.requestPasswordReset(input.email);
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+authRouter.post("/password/reset", authAttemptLimiter, async (req, res, next) => {
+  try {
+    const input = resetPasswordSchema.parse(req.body);
+    await authService.resetPassword(input);
+    res.status(200).json({ success: true, data: { reset: true } });
   } catch (err) {
     next(err);
   }

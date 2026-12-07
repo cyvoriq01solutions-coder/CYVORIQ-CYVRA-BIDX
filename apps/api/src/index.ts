@@ -1,8 +1,7 @@
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import { config as loadEnv } from "dotenv";
 import cors from "cors";
 import express from "express";
+import { resolveCorsOrigins } from "./cors-origins.js";
+import { initNodePrisma } from "./node-prisma.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { auctionRouter } from "./modules/auction/auction.routes.js";
@@ -15,14 +14,12 @@ import { walletRouter } from "./modules/wallet/wallet.routes.js";
 import { adminOpsRouter } from "./modules/admin/admin.routes.js";
 import { healthRouter } from "./routes/health.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-loadEnv({ path: path.resolve(__dirname, "../../../.env") });
+initNodePrisma();
 
 const app = express();
 
 const PORT = process.env.PORT ? Number(process.env.PORT) : 4000;
-const CORS_ORIGIN = process.env.CORS_ORIGIN ?? "http://localhost:5173";
-const corsOrigins = CORS_ORIGIN.split(",").map((s) => s.trim()).filter(Boolean);
+const corsOrigins = resolveCorsOrigins(process.env.CORS_ORIGIN);
 
 // Fail fast on boot if auth secrets are missing (avoids opaque register 500s).
 for (const key of ["JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"] as const) {

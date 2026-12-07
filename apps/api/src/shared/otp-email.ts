@@ -1,45 +1,77 @@
 import { Resend } from "resend";
 
-const resendApiKey = process.env.RESEND_API_KEY?.trim();
-const fromAddress =
-  process.env.RESEND_FROM_EMAIL?.trim() || "CYVRA BidX <noreply@cyvoriq.in>";
+const DEFAULT_FROM = "CYVRA BidX <noreply@otp.cyvoriq.in>";
 
-let resendClient: Resend | null = null;
+function getResendApiKey(): string | undefined {
+  return process.env.RESEND_API_KEY?.trim() || undefined;
+}
+
+function getFromAddress(): string {
+  return (
+    process.env.RESEND_FROM?.trim() ||
+    process.env.RESEND_FROM_EMAIL?.trim() ||
+    DEFAULT_FROM
+  );
+}
 
 export function isOtpEmailEnabled(): boolean {
-  return Boolean(resendApiKey);
+  return Boolean(getResendApiKey());
 }
 
-function getClient(): Resend {
-  if (!resendApiKey) {
+async function sendTemplatedCode(opts: {
+  to: string;
+  code: string;
+  subject: string;
+  heading: string;
+  intro: string;
+  category: "otp" | "password-reset";
+}): Promise<void> {
+  const apiKey = getResendApiKey();
+  if (!apiKey) {
     throw new Error("RESEND_API_KEY is not configured");
   }
-  if (!resendClient) {
-    resendClient = new Resend(resendApiKey);
-  }
-  return resendClient;
-}
-
-export async function sendOtpEmail(to: string, code: string): Promise<void> {
-  const client = getClient();
+  const client = new Resend(apiKey);
   const { error } = await client.emails.send({
-    from: fromAddress,
-    to: [to],
-    subject: `${code} is your CYVRA BidX verification code`,
+    from: getFromAddress(),
+    to: [opts.to],
+    subject: opts.subject,
     html: `
       <div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto;">
-        <h2 style="color: #0b1f33;">Verify your email</h2>
-        <p>Use this one-time code to complete registration on CYVRA BidX:</p>
-        <p style="font-size: 28px; font-weight: 700; letter-spacing: 0.2em; color: #0d9488;">${code}</p>
-        <p style="color: #64748b; font-size: 14px;">This code expires in 15 minutes. If you did not register, you can ignore this email.</p>
+        <h2 style="color: #0b1f33;">${opts.heading}</h2>
+        <p>${opts.intro}</p>
+        <p style="font-size: 28px; font-weight: 700; letter-spacing: 0.2em; color: #0d9488;">${opts.code}</p>
+        <p style="color: #64748b; font-size: 14px;">If you did not request this, you can safely ignore this email.</p>
         <p style="color: #64748b; font-size: 14px;">— CYVORIQ Solutions</p>
       </div>
     `,
-    text: `Your CYVRA BidX verification code is ${code}. It expires in 15 minutes.`,
+    text: `${opts.intro} Code: ${opts.code}`,
+    tags: [{ name: "category", value: opts.category }],
   });
 
   if (error) {
-    console.error("Resend OTP email failed:", error.message);
+    console.error("Resend email failed:", error.message);
     throw new Error(error.message);
   }
+}
+
+export async function sendOtpEmail(to: string, code: string): Promise<void> {
+  await sendTemplatedCode({
+    to,
+    code,
+    subject: `${code} is your CYVRA BidX verification code`,
+    heading: "Verify your email",
+    intro: "Use this one-time code to verify your CYVRA BidX account:",
+    category: "otp",
+  });
+}
+
+export async function sendPasswordResetEmail(to: string, code: string): Promise<void> {
+  await sendTemplatedCode({
+    to,
+    code,
+    subject: "Reset your CYVRA BidX password",
+    heading: "Reset your password",
+    intro: "Use this one-time code to reset your CYVRA BidX password:",
+    category: "password-reset",
+  });
 }

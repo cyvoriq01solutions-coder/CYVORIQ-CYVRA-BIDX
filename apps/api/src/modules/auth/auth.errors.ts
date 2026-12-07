@@ -12,6 +12,14 @@ export const AuthErrors = {
       "We could not send the verification email. Check your address or try again shortly.",
       502,
     ),
+  otpSendFailed: (detail?: string) =>
+    new DomainError(
+      "AUTH_OTP_SEND_FAILED",
+      detail
+        ? `Could not send the verification email. ${detail}`
+        : "Could not send the verification email. Try again in a moment.",
+      502,
+    ),
   accountNotActive: (status: string) =>
     new DomainError("AUTH_ACCOUNT_NOT_ACTIVE", `Account status is ${status}, not ACTIVE.`, 403),
   invalidRefreshToken: () =>

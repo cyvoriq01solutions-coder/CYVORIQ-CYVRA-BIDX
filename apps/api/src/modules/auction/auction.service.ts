@@ -1,7 +1,105 @@
-import type { UserRole } from "../../generated/prisma/client.js";
+import type { DeviceGrade, UserRole } from "../../generated/prisma/client.js";
 import { prisma } from "../../db.js";
 import { AuctionErrors } from "./auction.errors.js";
 import type { CreateAuctionInput } from "./auction.validation.js";
+
+function certGrade(grade: DeviceGrade | null): string {
+  switch (grade) {
+    case "A_PLUS":
+      return "A+";
+    case "A":
+      return "A";
+    case "B":
+      return "B";
+    case "C":
+      return "C";
+    case "SCRAP":
+      return "D";
+    default:
+      return "Pending";
+  }
+}
+
+const catalogInclude = {
+  device: { include: { images: true, evidence: true } },
+} as const;
+
+function toPublicLot(auction: {
+  id: string;
+  status: string;
+  reservePrice: { toString(): string };
+  currentHighestBid: { toString(): string } | null;
+  bidIncrement: { toString(): string };
+  startTime: Date;
+  endTime: Date;
+  device: {
+    id: string;
+    category: string;
+    manufacturer: string;
+    model: string;
+    serialNumber: string | null;
+    conditionNotes: string | null;
+    accessories: string | null;
+    grade: DeviceGrade | null;
+    priceRangeMin: { toString(): string } | null;
+    priceRangeMax: { toString(): string } | null;
+    images: Array<{ id: string; url: string; label: string | null }>;
+    evidence: Array<{ id: string; type: string; fileName: string; url: string | null; label: string | null }>;
+  };
+}) {
+  const videos = auction.device.evidence
+    .filter((e) => e.type === "VIDEO" && e.url)
+    .map((e) => ({ id: e.id, url: e.url, label: e.label, fileName: e.fileName }));
+  return {
+    id: auction.id,
+    status: auction.status,
+    reservePrice: auction.reservePrice.toString(),
+    currentHighestBid: auction.currentHighestBid?.toString() ?? null,
+    bidIncrement: auction.bidIncrement.toString(),
+    startTime: auction.startTime.toISOString(),
+    endTime: auction.endTime.toISOString(),
+    device: {
+      id: auction.device.id,
+      category: auction.device.category,
+      manufacturer: auction.device.manufacturer,
+      model: auction.device.model,
+      serialNumber: auction.device.serialNumber,
+      conditionNotes: auction.device.conditionNotes,
+      accessories: auction.device.accessories,
+      grade: auction.device.grade,
+      certGrade: certGrade(auction.device.grade),
+      priceRangeMin: auction.device.priceRangeMin?.toString() ?? null,
+      priceRangeMax: auction.device.priceRangeMax?.toString() ?? null,
+      images: auction.device.images,
+      videos,
+      evidence: auction.device.evidence.map((e) => ({
+        id: e.id,
+        type: e.type,
+        fileName: e.fileName,
+        url: e.url,
+        label: e.label,
+      })),
+    },
+  };
+}
+
+export async function listPublicCatalog() {
+  const rows = await prisma.auction.findMany({
+    where: { status: "PUBLISHED" },
+    include: catalogInclude,
+    orderBy: { endTime: "asc" },
+  });
+  return rows.map(toPublicLot);
+}
+
+export async function getPublicLot(auctionId: string) {
+  const auction = await prisma.auction.findUnique({
+    where: { id: auctionId },
+    include: catalogInclude,
+  });
+  if (!auction || auction.status === "DRAFT") throw AuctionErrors.notFound();
+  return toPublicLot(auction);
+}
 
 export async function createAuction(
   sellerId: string,
