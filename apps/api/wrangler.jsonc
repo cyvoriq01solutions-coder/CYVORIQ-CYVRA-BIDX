@@ -1,6 +1,6 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
-  "name": "cyvra-bidx-api-staging",
+  "name": "cyvra-bidx-api",
   "main": "src/worker/entry.ts",
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat"],
@@ -20,6 +20,31 @@
       "name": "cyvra-bidx-api-staging",
       "workers_dev": true,
       "preview_urls": true,
+      "triggers": {
+        "crons": ["*/5 * * * *"]
+      },
+      "vars": {
+        "RESEND_FROM": "CYVRA BidX <noreply@otp.cyvoriq.in>",
+        "JWT_ACCESS_TTL": "15m",
+        "JWT_REFRESH_TTL_DAYS": "30"
+      },
+      "observability": {
+        "enabled": true,
+        "traces": {
+          "enabled": true
+        }
+      }
+    },
+    "production": {
+      "name": "cyvra-bidx-api",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        {
+          "pattern": "api.cyvoriq.in",
+          "custom_domain": true
+        }
+      ],
       "triggers": {
         "crons": ["*/5 * * * *"]
       },

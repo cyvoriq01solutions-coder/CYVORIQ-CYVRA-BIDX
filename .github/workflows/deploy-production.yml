@@ -1,0 +1,245 @@
+name: Deploy Production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma clients
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+          DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+        run: npx prisma generate
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build production bundles
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+          DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+          VITE_API_URL: https://api.cyvoriq.in
+          VITE_WEB_URL: https://www.cyvoriq.in
+          VITE_ADMIN_URL: https://admin.cyvoriq.in
+          VITE_ACCOUNTS_URL: https://accounts.cyvoriq.in
+        run: npm run build:all
+
+  neon-production-migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: verify
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify production database secrets and apply migrations
+        working-directory: apps/api
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$DIRECT_URL" ]; then
+            echo "Missing PROD_DATABASE_URL or PROD_DIRECT_URL repository secret."
+            exit 1
+          fi
+          echo "SELECT 1;" | npx prisma db execute --stdin
+          npx prisma migrate deploy
+          npx prisma migrate status
+
+  deploy-api-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: neon-production-migrate
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package and generate Prisma Cloudflare client
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+          DIRECT_URL: postgresql://ci:ci@localhost:5432/ci?sslmode=disable
+        run: |
+          npm run build --workspace=packages/shared
+          npm run db:generate --workspace=apps/api
+
+      - name: Deploy API production Worker (cyvra-bidx-api / api.cyvoriq.in)
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env production --keep-vars
+
+      - name: Bind optional production Resend key if configured
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_RESEND_API_KEY: ${{ secrets.PROD_RESEND_API_KEY }}
+        run: |
+          if [ -n "$PROD_RESEND_API_KEY" ]; then
+            printf '%s' "$PROD_RESEND_API_KEY" | npx wrangler secret put RESEND_API_KEY --env production
+          else
+            echo "PROD_RESEND_API_KEY not set; keeping existing secret configuration."
+          fi
+
+      - name: Smoke-check live production API
+        run: |
+          curl -sf --retry 8 --retry-delay 5 --retry-all-errors https://api.cyvoriq.in/health
+          echo ""
+          curl -sf --retry 4 --retry-delay 3 --retry-all-errors https://api.cyvoriq.in/health/db
+          echo ""
+          curl -sf --retry 4 --retry-delay 3 --retry-all-errors https://api.cyvoriq.in/api/v1/auctions/catalog
+          echo ""
+          curl -sf --retry 4 --retry-delay 3 --retry-all-errors https://api.cyvoriq.in/api/v1/pricing/addons
+          echo ""
+
+  deploy-web-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy-api-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production storefront bundle
+        env:
+          VITE_API_URL: https://api.cyvoriq.in
+          VITE_WEB_URL: https://www.cyvoriq.in
+          VITE_ADMIN_URL: https://admin.cyvoriq.in
+          VITE_ACCOUNTS_URL: https://accounts.cyvoriq.in
+        run: |
+          npm run build --workspace=packages/shared
+          npm run build --workspace=apps/web
+
+      - name: Deploy web production Worker (cyvra-bidx-web / www.cyvoriq.in)
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env production --keep-vars
+
+      - name: Smoke-check live storefront
+        run: curl -sf --retry 8 --retry-delay 5 --retry-all-errors https://www.cyvoriq.in/ > /dev/null
+
+  deploy-admin-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy-api-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production CYVRA Admin bundle
+        env:
+          VITE_API_URL: https://api.cyvoriq.in
+          VITE_WEB_URL: https://www.cyvoriq.in
+          VITE_ADMIN_URL: https://admin.cyvoriq.in
+          VITE_ACCOUNTS_URL: https://accounts.cyvoriq.in
+        run: |
+          npm run build --workspace=packages/shared
+          npm run build --workspace=apps/admin
+
+      - name: Deploy Admin production Pages (cyvoriq-admin / admin.cyvoriq.in)
+        working-directory: apps/admin
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy dist --project-name=cyvoriq-admin --branch=main --commit-dirty=true
+
+      - name: Smoke-check live Admin portal
+        run: curl -sf --retry 8 --retry-delay 5 --retry-all-errors https://admin.cyvoriq.in/ > /dev/null
+
+  deploy-accounts-production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: deploy-api-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production CYVRA Accounts bundle
+        env:
+          VITE_API_URL: https://api.cyvoriq.in
+          VITE_WEB_URL: https://www.cyvoriq.in
+          VITE_ADMIN_URL: https://admin.cyvoriq.in
+          VITE_ACCOUNTS_URL: https://accounts.cyvoriq.in
+        run: |
+          npm run build --workspace=packages/shared
+          npm run build --workspace=apps/accounts
+
+      - name: Deploy Accounts production Pages (cyvoriq-accounts / accounts.cyvoriq.in)
+        working-directory: apps/accounts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler pages deploy dist --project-name=cyvoriq-accounts --branch=main --commit-dirty=true
+
+      - name: Smoke-check live Accounts portal
+        run: curl -sf --retry 8 --retry-delay 5 --retry-all-errors https://accounts.cyvoriq.in/ > /dev/null
