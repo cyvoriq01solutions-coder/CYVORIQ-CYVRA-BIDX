@@ -245,7 +245,7 @@ export function DeviceDetailWorkspace({
             </div>
           )}
           <div>
-            <Link to={toolsTo}>Open CYVRA Erase™ &amp; XCQC tools hub →</Link>
+            <Link to={toolsTo}>Open CYVRA Erase™ →</Link>
           </div>
         </section>
       )}

@@ -3,55 +3,12 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   Auction,
   Device,
-  DeviceCategory,
   OrganizationProfile,
 } from "@cyvra/shared";
+import { BulkDeviceCsvCard, type BatchUploadResult } from "../../components/BulkDeviceCsvCard.js";
 import { DeviceDetailWorkspace } from "../../components/DeviceDetailWorkspace.js";
 import { EraseAddonModal, type EraseAddonModalTarget } from "../../components/EraseAddonModal.js";
 import { apiFetch, ApiClientError } from "../../lib/api.js";
-
-const VALID_CATEGORIES = new Set<DeviceCategory>([
-  "LAPTOP",
-  "DESKTOP",
-  "MOBILE",
-  "TABLET",
-  "SERVER",
-  "NETWORKING",
-  "PERIPHERAL",
-]);
-
-function parseCsvAssets(text: string) {
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const items: Array<{
-    category: DeviceCategory;
-    manufacturer: string;
-    model: string;
-    serialNumber?: string;
-    conditionNotes?: string;
-    accessories?: string;
-  }> = [];
-
-  for (let i = 0; i < lines.length; i++) {
-    const parts = lines[i]!.split(",").map((p) => p.trim());
-    if (i === 0 && parts[0]?.toLowerCase() === "category") continue;
-    if (parts.length < 3) continue;
-    const rawCat = parts[0]!.toUpperCase() as DeviceCategory;
-    if (!VALID_CATEGORIES.has(rawCat)) continue;
-    if (!parts[1] || !parts[2]) continue;
-    items.push({
-      category: rawCat,
-      manufacturer: parts[1],
-      model: parts[2],
-      serialNumber: parts[3] || undefined,
-      conditionNotes: parts[4] || undefined,
-      accessories: parts[5] || undefined,
-    });
-  }
-  return items;
-}
 
 /** Corporate / Enterprise ITAD overview dashboard with compliance status, inventory, and Erase hub. */
 export function CorporateDashboard() {
@@ -89,10 +46,10 @@ export function CorporateDashboard() {
         </div>
         <div className="portal-page__actions">
           <Link className="portal__btn portal__btn--ghost" to="/corporate/tools">
-            CYVRA Erase™ Hub
+            CYVRA Erase™
           </Link>
           <Link className="portal__btn portal__btn--primary" to="/corporate/assets">
-            Manage &amp; upload fleet
+            Manage our devices
           </Link>
         </div>
       </header>
@@ -116,10 +73,10 @@ export function CorporateDashboard() {
           <Link to="/corporate/organization">Organization settings →</Link>
         </div>
         <div className="portal-card">
-          <h2>Fleet inventory</h2>
+          <h2>Our devices</h2>
           <p className="portal-stat">{devices.length}</p>
           <p>{authorized} authorized for auction</p>
-          <Link to="/corporate/assets">Manage fleet assets →</Link>
+          <Link to="/corporate/assets">Open our devices →</Link>
         </div>
         <div className="portal-card">
           <h2>Auction activity</h2>
@@ -244,11 +201,10 @@ export function CorporateOrgPage() {
   );
 }
 
-/** Corporate fleet single + bulk CSV intake with automatic CYVRA ERASE batch protection modal. */
+/** Corporate fleet single + Excel-ready bulk CSV intake with automatic CYVRA ERASE batch protection modal. */
 export function CorporateAssetsPage() {
   const navigate = useNavigate();
   const [devices, setDevices] = useState<Device[]>([]);
-  const [csvText, setCsvText] = useState("");
   const [modalQueue, setModalQueue] = useState<EraseAddonModalTarget[]>([]);
   const [singleTargetDeviceId, setSingleTargetDeviceId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -259,6 +215,7 @@ export function CorporateAssetsPage() {
     model: "",
     serialNumber: "",
     conditionNotes: "",
+    accessories: "",
   });
 
   async function refresh() {
@@ -277,9 +234,12 @@ export function CorporateAssetsPage() {
       const created = await apiFetch<Device>("/api/v1/devices", {
         method: "POST",
         body: JSON.stringify({
-          ...form,
+          category: form.category,
+          manufacturer: form.manufacturer,
+          model: form.model,
           serialNumber: form.serialNumber || undefined,
           conditionNotes: form.conditionNotes || undefined,
+          accessories: form.accessories || undefined,
         }),
       });
       setForm({
@@ -288,6 +248,7 @@ export function CorporateAssetsPage() {
         model: "",
         serialNumber: "",
         conditionNotes: "",
+        accessories: "",
       });
       await refresh();
       if (created.applicableAddonProduct) {
@@ -303,51 +264,25 @@ export function CorporateAssetsPage() {
     }
   }
 
-  async function importCsv(e: FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    const items = parseCsvAssets(csvText);
-    if (items.length === 0) {
-      setMessage(
-        "No valid rows found. Format: category,manufacturer,model,serialNumber,conditionNotes (e.g. LAPTOP,Lenovo,ThinkPad T14,PF3ABC)",
-      );
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await apiFetch<{
-        devices: Device[];
-        laptopEligibleIds: string[];
-        mobileEligibleIds: string[];
-      }>("/api/v1/devices/batch", {
-        method: "POST",
-        body: JSON.stringify({ devices: items }),
+  async function handleBulkUploaded(res: BatchUploadResult) {
+    await refresh();
+    const nextQueue: EraseAddonModalTarget[] = [];
+    if (res.laptopEligibleIds.length > 0) {
+      nextQueue.push({
+        product: "CYVRA_ERASE_LAPTOPS",
+        batchDeviceIds: res.laptopEligibleIds,
+        batchLabel: "Enterprise Laptops / Desktops",
       });
-      setCsvText("");
-      await refresh();
-      const nextQueue: EraseAddonModalTarget[] = [];
-      if (res.laptopEligibleIds.length > 0) {
-        nextQueue.push({
-          product: "CYVRA_ERASE_LAPTOPS",
-          batchDeviceIds: res.laptopEligibleIds,
-          batchLabel: "Enterprise Laptops / Desktops",
-        });
-      }
-      if (res.mobileEligibleIds.length > 0) {
-        nextQueue.push({
-          product: "CYVRA_ERASE_MOBILE",
-          batchDeviceIds: res.mobileEligibleIds,
-          batchLabel: "Enterprise Mobiles / Tablets",
-        });
-      }
-      setSingleTargetDeviceId(null);
-      setModalQueue(nextQueue);
-      setMessage(`Imported ${res.devices.length} fleet assets.`);
-    } catch (err) {
-      setMessage(err instanceof ApiClientError ? err.message : "CSV import failed");
-    } finally {
-      setBusy(false);
     }
+    if (res.mobileEligibleIds.length > 0) {
+      nextQueue.push({
+        product: "CYVRA_ERASE_MOBILE",
+        batchDeviceIds: res.mobileEligibleIds,
+        batchLabel: "Enterprise Mobiles / Tablets",
+      });
+    }
+    setSingleTargetDeviceId(null);
+    setModalQueue(nextQueue);
   }
 
   function advanceModal() {
@@ -368,20 +303,21 @@ export function CorporateAssetsPage() {
       <header className="portal-page__header">
         <div>
           <p className="portal-kicker">Enterprise Fleet Inventory</p>
-          <h1>Corporate asset intake</h1>
+          <h1>Our devices</h1>
           <p className="portal-lead">
-            Add single devices or upload bulk CSV manifests. Eligible Laptop and Mobile lots trigger
-            automatic CYVRA ERASE Fleet Protection options.
+            Add devices individually or download our pre-defined <strong>.csv</strong> template to
+            upload bulk fleets from Excel. Eligible Laptop and Mobile lots automatically offer
+            CYVRA ERASE protection.
           </p>
         </div>
         <Link className="portal__btn portal__btn--ghost" to="/corporate/tools">
-          CYVRA Erase™ Hub
+          CYVRA Erase™
         </Link>
       </header>
       {message && <p className="portal-alert">{message}</p>}
 
       <form className="portal-form" onSubmit={createDevice}>
-        <h2>Add single corporate asset</h2>
+        <h2>Add a device</h2>
         <div className="portal-form__grid">
           <label>
             Category
@@ -415,60 +351,48 @@ export function CorporateAssetsPage() {
             />
           </label>
           <label>
-            Serial / Asset Tag
+            Serial number
             <input
               value={form.serialNumber}
               onChange={(e) => setForm((f) => ({ ...f, serialNumber: e.target.value }))}
             />
           </label>
+          <label className="portal-form__full">
+            Condition notes
+            <textarea
+              rows={3}
+              value={form.conditionNotes}
+              onChange={(e) => setForm((f) => ({ ...f, conditionNotes: e.target.value }))}
+            />
+          </label>
+          <label className="portal-form__full">
+            Accessories
+            <input
+              value={form.accessories}
+              onChange={(e) => setForm((f) => ({ ...f, accessories: e.target.value }))}
+              placeholder="Charger, box, stylus…"
+            />
+          </label>
         </div>
         <div>
           <button className="portal__btn portal__btn--primary" type="submit" disabled={busy}>
-            Save &amp; choose CYVRA ERASE protection
+            Save &amp; continue
           </button>
         </div>
       </form>
 
-      <form className="portal-form" onSubmit={importCsv}>
-        <h2>Bulk CSV manifest import (up to 100 assets)</h2>
-        <p className="muted" style={{ margin: 0 }}>
-          Columns: <code>category,manufacturer,model,serialNumber,conditionNotes</code>
-        </p>
-        <div className="portal-form__grid">
-          <label className="portal-form__full">
-            Upload .csv file or paste rows below
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                void file.text().then(setCsvText);
-              }}
-            />
-          </label>
-          <label className="portal-form__full">
-            CSV rows
-            <textarea
-              rows={4}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              placeholder={"LAPTOP,Lenovo,ThinkPad T14,PF3ABC123,Grade A battery OK\nMOBILE,Apple,iPhone 14,IMEI359001,Clean unlocked"}
-            />
-          </label>
-        </div>
-        <div>
-          <button className="portal__btn portal__btn--ghost" type="submit" disabled={busy}>
-            Import CSV &amp; protect fleet
-          </button>
-        </div>
-      </form>
+      <BulkDeviceCsvCard
+        scopeLabel="Our devices"
+        templateFileName="cyvra-bidx-our-devices-template.csv"
+        onUploaded={handleBulkUploaded}
+      />
 
-      <div tabIndex={0} role="region" aria-label="Corporate assets inventory" className="portal-table-wrap">
+      <div tabIndex={0} role="region" aria-label="Our corporate devices" className="portal-table-wrap">
         <table className="portal-table">
           <thead>
             <tr>
-              <th>Asset</th>
+              <th>Device</th>
+              <th>Serial &amp; details</th>
               <th>Status</th>
               <th>Verification</th>
               <th>Actions</th>
@@ -481,10 +405,12 @@ export function CorporateAssetsPage() {
                   <strong>
                     {d.manufacturer} {d.model}
                   </strong>
-                  <div className="muted">
-                    {d.category}
-                    {d.serialNumber ? ` · S/N ${d.serialNumber}` : ""}
-                  </div>
+                  <div className="muted">{d.category}</div>
+                </td>
+                <td>
+                  <div>{d.serialNumber ? `S/N: ${d.serialNumber}` : "—"}</div>
+                  {d.conditionNotes && <div className="muted">{d.conditionNotes}</div>}
+                  {d.accessories && <div className="muted">Accessories: {d.accessories}</div>}
                 </td>
                 <td>
                   <span className={`status-pill status-pill--${d.status.toLowerCase()}`}>
@@ -506,14 +432,14 @@ export function CorporateAssetsPage() {
                   <Link className="portal__btn portal__btn--primary" to={`/corporate/assets/${d.id}`}>
                     {["DRAFT", "MEDIA_PENDING", "REWORK"].includes(d.status)
                       ? "Evidence & Submit →"
-                      : "Inspect asset →"}
+                      : "Inspect device →"}
                   </Link>
                 </td>
               </tr>
             ))}
             {devices.length === 0 && (
               <tr>
-                <td colSpan={4}>No corporate fleet assets added yet.</td>
+                <td colSpan={5}>No corporate devices added yet.</td>
               </tr>
             )}
           </tbody>
@@ -536,7 +462,7 @@ export function CorporateDeviceDetailPage() {
     <DeviceDetailWorkspace
       deviceId={deviceId}
       backTo="/corporate/assets"
-      backLabel="Fleet assets"
+      backLabel="Our devices"
       marketplaceTo="/corporate/auctions"
       toolsTo="/corporate/tools"
     />

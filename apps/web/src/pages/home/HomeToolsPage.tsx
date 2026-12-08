@@ -51,7 +51,7 @@ export function HomeToolsPage() {
       <header className="portal-page__header">
         <div>
           <p className="portal-kicker">CYVORIQ Sanitization &amp; Verification Software</p>
-          <h1>CYVRA ERASE™ &amp; XCQC™ Hub</h1>
+          <h1>CYVRA ERASE™</h1>
           <p className="portal-lead">
             When you add a Laptop or Mobile device for sale, BidX automatically offers the matching
             CYVRA ERASE add-on (deducted at settlement or paid upfront). Reports preserve strict
@@ -80,11 +80,11 @@ export function HomeToolsPage() {
           <div className="portal-page__actions" style={{ marginTop: "1rem" }}>
             <a
               className="portal__btn portal__btn--primary"
-              href={laptopSelf?.portalUrl ?? "https://cyvra.co.in/download"}
+              href="https://cyvra.co.in/"
               target="_blank"
               rel="noreferrer"
             >
-              Open cyvra.co.in ↗
+              Windows ↗
             </a>
             <Link className="portal__btn portal__btn--ghost" to={devicesBase}>
               Register Laptop Lot
@@ -106,11 +106,11 @@ export function HomeToolsPage() {
           <div className="portal-page__actions" style={{ marginTop: "1rem" }}>
             <a
               className="portal__btn portal__btn--primary"
-              href={mobileSelf?.portalUrl ?? "https://cyvoriq.co.in/create-account"}
+              href="https://cyvoriq.co.in/"
               target="_blank"
               rel="noreferrer"
             >
-              Open cyvoriq.co.in ↗
+              Android ↗
             </a>
             <Link className="portal__btn portal__btn--ghost" to={devicesBase}>
               Register Mobile Lot

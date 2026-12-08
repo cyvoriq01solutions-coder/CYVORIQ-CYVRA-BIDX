@@ -1,9 +1,10 @@
-import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import {
   ForgotPasswordPage,
   PORTAL_URLS,
   ReportsPanel,
   SettlementsPanel,
+  StaffHeader,
   StaffReturn,
   WalletsPanel,
 } from "@cyvra/staff-web";
@@ -36,41 +37,17 @@ function AccountsLayout() {
   return (
     <div className="staff-shell">
       <div className="staff-shell__frame">
-        <header className="staff-top">
-          <div className="staff-top__inner">
-            <Link to="/desk" className="staff-brand">
-              <img src="/logo.png" alt="CYVORIQ" />
-              <span>
-                CYVRA Accounts
-                <em>CYVORIQ SOLUTIONS PVT LTD</em>
-              </span>
-            </Link>
-            <nav className="staff-nav">
-              {links.map((l) => (
-                <NavLink
-                  key={l.to}
-                  to={l.to}
-                  end={l.end}
-                  className={({ isActive }) => (isActive ? "is-active" : undefined)}
-                >
-                  {l.label}
-                </NavLink>
-              ))}
-              <a href={PORTAL_URLS.admin}>Admin ↗</a>
-              <a href={PORTAL_URLS.web}>BidX ↗</a>
-            </nav>
-            <div className="staff-user">
-              <span>{user?.email}</span>
-              <button
-                type="button"
-                className="staff-btn staff-btn--ghost"
-                onClick={() => void logout()}
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
-        </header>
+        <StaffHeader
+          brandHref="/desk"
+          brandTitle="CYVRA Accounts"
+          links={links}
+          externalLinks={[
+            { href: PORTAL_URLS.admin, label: "Admin ↗" },
+            { href: PORTAL_URLS.web, label: "BidX ↗" },
+          ]}
+          userEmail={user?.email}
+          onLogout={logout}
+        />
         <main className="staff-main">
           <Outlet />
         </main>

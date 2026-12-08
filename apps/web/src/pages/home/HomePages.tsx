@@ -10,6 +10,7 @@ import type {
 import { useAuth } from "../../auth/AuthContext.js";
 import { apiFetch, ApiClientError } from "../../lib/api.js";
 import { DeviceDetailWorkspace } from "../../components/DeviceDetailWorkspace.js";
+import { BulkDeviceCsvCard, type BatchUploadResult } from "../../components/BulkDeviceCsvCard.js";
 import { EraseAddonModal, type EraseAddonModalTarget } from "../../components/EraseAddonModal.js";
 
 function formatInr(value: string | null | undefined): string {
@@ -84,7 +85,7 @@ export function HomeDashboard() {
           )}
           {!isBuyerOnly && (
             <Link className="portal__btn portal__btn--ghost" to="/app/tools">
-              CYVRA Erase™ Hub
+              CYVRA Erase™
             </Link>
           )}
           {isBuyerOnly ? (
@@ -164,7 +165,7 @@ export function HomeDevicesPage() {
   const navigate = useNavigate();
   const [devices, setDevices] = useState<Device[]>([]);
   const [seller, setSeller] = useState<SellerProfile | null>(null);
-  const [addonPrompt, setAddonPrompt] = useState<EraseAddonModalTarget | null>(null);
+  const [modalQueue, setModalQueue] = useState<EraseAddonModalTarget[]>([]);
   const [pendingDeviceId, setPendingDeviceId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -228,12 +229,46 @@ export function HomeDevicesPage() {
       await refresh();
       if (device.applicableAddonProduct) {
         setPendingDeviceId(device.id);
-        setAddonPrompt({ product: device.applicableAddonProduct, device });
+        setModalQueue([{ product: device.applicableAddonProduct, device }]);
       } else {
         navigate(`/app/devices/${device.id}`);
       }
     } catch (err) {
       setMessage(err instanceof ApiClientError ? err.message : "Could not create device");
+    }
+  }
+
+  async function handleBulkUploaded(res: BatchUploadResult) {
+    await refresh();
+    const nextQueue: EraseAddonModalTarget[] = [];
+    if (res.laptopEligibleIds.length > 0) {
+      nextQueue.push({
+        product: "CYVRA_ERASE_LAPTOPS",
+        batchDeviceIds: res.laptopEligibleIds,
+        batchLabel: "My Laptops / Desktops",
+      });
+    }
+    if (res.mobileEligibleIds.length > 0) {
+      nextQueue.push({
+        product: "CYVRA_ERASE_MOBILE",
+        batchDeviceIds: res.mobileEligibleIds,
+        batchLabel: "My Mobiles / Tablets",
+      });
+    }
+    setPendingDeviceId(null);
+    setModalQueue(nextQueue);
+  }
+
+  function advanceModal() {
+    const remaining = modalQueue.slice(1);
+    setModalQueue(remaining);
+    if (remaining.length === 0) {
+      void refresh();
+      if (pendingDeviceId) {
+        const targetId = pendingDeviceId;
+        setPendingDeviceId(null);
+        navigate(`/app/devices/${targetId}`);
+      }
     }
   }
 
@@ -243,15 +278,16 @@ export function HomeDevicesPage() {
         <div>
           <h1>My devices</h1>
           <p className="portal-lead">
-            Add a device, then open it to upload <strong>audit PDF</strong>, <strong>photos</strong>,
-            and optional <strong>video URL</strong> before submitting for verification.
+            Add devices individually or upload a pre-defined <strong>.csv</strong> file from Excel,
+            then open each device to upload <strong>audit PDF</strong>, <strong>photos</strong>, and
+            optional <strong>video URL</strong> before submitting for verification.
             {seller && seller.kycStatus !== "APPROVED"
               ? ` KYC is ${seller.kycStatus} — submit needs approval.`
               : ""}
           </p>
         </div>
         <Link className="portal__btn portal__btn--ghost" to="/app/tools">
-          Tools hub
+          CYVRA Erase™
         </Link>
       </header>
       {message && <p className="portal-alert">{message}</p>}
@@ -319,11 +355,18 @@ export function HomeDevicesPage() {
         </button>
       </form>
 
+      <BulkDeviceCsvCard
+        scopeLabel="My devices"
+        templateFileName="cyvra-bidx-my-devices-template.csv"
+        onUploaded={handleBulkUploaded}
+      />
+
       <div tabIndex={0} role="region" aria-label="My listed devices" className="portal-table-wrap">
         <table className="portal-table">
           <thead>
             <tr>
               <th>Device</th>
+              <th>Serial &amp; details</th>
               <th>Status</th>
               <th>Grade / range</th>
               <th />
@@ -345,6 +388,11 @@ export function HomeDevicesPage() {
                       <span className="trust-badge trust-badge--erase">CYVRA Erase™</span>
                     )}
                   </div>
+                </td>
+                <td>
+                  <div>{d.serialNumber ? `S/N: ${d.serialNumber}` : "—"}</div>
+                  {d.conditionNotes && <div className="muted">{d.conditionNotes}</div>}
+                  {d.accessories && <div className="muted">Accessories: {d.accessories}</div>}
                 </td>
                 <td>
                   <span className={`status-pill status-pill--${d.status.toLowerCase()}`}>
@@ -374,7 +422,7 @@ export function HomeDevicesPage() {
             ))}
             {devices.length === 0 && (
               <tr>
-                <td colSpan={4}>No devices yet.</td>
+                <td colSpan={5}>No devices yet.</td>
               </tr>
             )}
           </tbody>
@@ -382,19 +430,9 @@ export function HomeDevicesPage() {
       </div>
 
       <EraseAddonModal
-        target={addonPrompt}
-        onClose={() => {
-          const targetId = pendingDeviceId;
-          setAddonPrompt(null);
-          setPendingDeviceId(null);
-          if (targetId) navigate(`/app/devices/${targetId}`);
-        }}
-        onCompleted={() => {
-          const targetId = pendingDeviceId;
-          setAddonPrompt(null);
-          setPendingDeviceId(null);
-          if (targetId) navigate(`/app/devices/${targetId}`);
-        }}
+        target={modalQueue[0] ?? null}
+        onClose={advanceModal}
+        onCompleted={advanceModal}
       />
     </div>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { PublicNav } from "../components/PublicNav.js";
 import "../landing.css";
 
 export function LandingPage() {
@@ -46,23 +47,18 @@ export function LandingPage() {
           <div className="landing__stage-wash" />
         </div>
 
-        <nav className="landing__nav">
-          <div className="landing__nav-brand">
-            <img src="/logo.png" alt="" className="landing__nav-logo" />
-            <span>CYVRA BidX</span>
-          </div>
-          <div className="landing__nav-links">
-            <a href="#journey">How it works</a>
-            <a href="#who">Who it is for</a>
-            <a href="#trust">Trust</a>
-            <Link to="/display-bid">Display Bid</Link>
-            <Link to="/sell">Sell</Link>
-            <Link to="/bid">Bid</Link>
-            <Link to="/login" className="landing__nav-cta">
-              Sign in
-            </Link>
-          </div>
-        </nav>
+        <PublicNav
+          surface="transparent"
+          links={[
+            { label: "How it works", href: "#journey" },
+            { label: "Who it is for", href: "#who" },
+            { label: "Trust", href: "#trust" },
+            { label: "Display Bid", to: "/display-bid" },
+            { label: "Sell", to: "/sell" },
+            { label: "Bid", to: "/bid" },
+            { label: "Sign in", to: "/login", cta: true },
+          ]}
+        />
 
         <div className="landing__hero">
           <img src="/logo.png" alt="CYVORIQ Solutions" className="landing__brand-mark" />

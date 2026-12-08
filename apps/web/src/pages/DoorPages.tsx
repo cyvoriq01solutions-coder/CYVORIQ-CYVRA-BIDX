@@ -1,22 +1,18 @@
 import { Link } from "react-router-dom";
+import { PublicNav } from "../components/PublicNav.js";
 
 function DoorChrome({ children }: { children: React.ReactNode }) {
   return (
     <div className="portal">
-      <nav className="landing__nav" style={{ borderBottom: "1px solid var(--cq-line)", background: "#fff" }}>
-        <Link to="/" className="landing__nav-brand" style={{ textDecoration: "none" }}>
-          <img src="/logo.png" alt="CYVORIQ" className="landing__nav-logo" />
-          <span>CYVRA BidX</span>
-        </Link>
-        <div className="landing__nav-links">
-          <Link to="/display-bid">Display Bid</Link>
-          <Link to="/sell">Sell</Link>
-          <Link to="/bid">Bid</Link>
-          <Link to="/login" className="landing__nav-cta">
-            Sign in
-          </Link>
-        </div>
-      </nav>
+      <PublicNav
+        surface="solid"
+        links={[
+          { label: "Display Bid", to: "/display-bid" },
+          { label: "Sell", to: "/sell" },
+          { label: "Bid", to: "/bid" },
+          { label: "Sign in", to: "/login", cta: true },
+        ]}
+      />
       <main className="portal__main">{children}</main>
     </div>
   );
