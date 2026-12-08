@@ -12,6 +12,8 @@ import { AuthProvider, useAuth } from "./auth.js";
 import { LandingPage } from "./pages/LandingPage.js";
 import { AdminLoginPage, AdminRegisterPage } from "./pages/AuthPages.js";
 import { DashboardPage } from "./pages/DashboardPage.js";
+import { SellersPage } from "./pages/SellersPage.js";
+import { BuyersPage } from "./pages/BuyersPage.js";
 import { KycPage } from "./pages/KycPage.js";
 import { VerificationPage } from "./pages/VerificationPage.js";
 import { CompliancePage } from "./pages/CompliancePage.js";
@@ -36,18 +38,19 @@ function AdminLayout() {
   const links = useMemo(() => {
     const base = [
       { to: "/desk", label: "Dashboard", end: true },
+      { to: "/desk/sellers", label: "Sellers" },
+      { to: "/desk/buyers", label: "Buyers" },
       { to: "/desk/kyc", label: "KYC queue" },
       { to: "/desk/verification", label: "Verification" },
       { to: "/desk/compliance", label: "Compliance" },
+      { to: "/desk/marketplace", label: "Auctions" },
       { to: "/desk/pricing", label: "Pricing & Erase" },
-      { to: "/desk/marketplace", label: "Marketplace" },
       { to: "/desk/reports", label: "Reports" },
     ];
     if (isSuper) {
       return [
-        base[0]!,
-        { to: "/desk/staff", label: "Staff emails" },
-        ...base.slice(1),
+        ...base,
+        { to: "/desk/staff", label: "Staff" },
         { to: "/desk/wallets", label: "Wallets" },
       ];
     }
@@ -98,6 +101,8 @@ export function App() {
 
           <Route path="/desk" element={<AdminDeskGuard />}>
             <Route index element={<DashboardPage />} />
+            <Route path="sellers" element={<SellersPage />} />
+            <Route path="buyers" element={<BuyersPage />} />
             <Route path="kyc" element={<KycPage />} />
             <Route path="verification" element={<VerificationPage />} />
             <Route path="compliance" element={<CompliancePage />} />

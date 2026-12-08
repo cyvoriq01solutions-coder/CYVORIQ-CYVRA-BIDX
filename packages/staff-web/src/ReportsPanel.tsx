@@ -23,14 +23,22 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function downloadCsv(filename: string, columns: string[], rows: string[][]) {
+function downloadTable(
+  filename: string,
+  columns: string[],
+  rows: string[][],
+  format: "xls" | "csv",
+) {
   const escape = (v: string) => `"${String(v).replaceAll('"', '""')}"`;
   const lines = [columns.map(escape).join(","), ...rows.map((r) => r.map(escape).join(","))];
-  const blob = new Blob([lines.join("\n")], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const ext = format === "csv" ? ".csv" : ".xls";
+  const mime =
+    format === "csv" ? "text/csv;charset=utf-8;" : "application/vnd.ms-excel;charset=utf-8";
+  const blob = new Blob([`\uFEFF${lines.join("\r\n")}`], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename.endsWith(".xls") ? filename : `${filename}.xls`;
+  a.download = filename.endsWith(ext) ? filename : `${filename}${ext}`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -135,9 +143,16 @@ export function ReportsPanel({
               <button
                 type="button"
                 className="staff-btn"
-                onClick={() => downloadCsv(active.key, active.columns, active.rows)}
+                onClick={() => downloadTable(active.key, active.columns, active.rows, "xls")}
               >
                 Download XLS
+              </button>
+              <button
+                type="button"
+                className="staff-btn staff-btn--ghost"
+                onClick={() => downloadTable(active.key, active.columns, active.rows, "csv")}
+              >
+                Download CSV
               </button>
               <button
                 type="button"

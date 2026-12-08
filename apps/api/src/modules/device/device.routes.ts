@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { loadEvidenceBytes } from "../../worker/storage.js";
 import * as addonService from "../addons/addon.service.js";
+import * as adminIntelligence from "../admin/admin-intelligence.service.js";
 import * as deviceService from "./device.service.js";
 import {
   addDeviceImageSchema,
@@ -55,6 +56,19 @@ deviceRouter.post("/:deviceId/addons", requireAuth, requireRole("INDIVIDUAL", "S
     const input = addonService.selectAddonSchema.parse(req.body);
     const data = await addonService.selectDeviceAddon(req.params.deviceId as string, req.user!.sub, input);
     res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+});
+
+deviceRouter.get("/buyer-feed", requireAuth, async (req, res, next) => {
+  try {
+    const data = await adminIntelligence.listBuyerDeviceFeed({
+      q: req.query.q as string | undefined,
+      category: req.query.category as string | undefined,
+      eraseOnly: req.query.eraseOnly === "true",
+    });
+    res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
   }

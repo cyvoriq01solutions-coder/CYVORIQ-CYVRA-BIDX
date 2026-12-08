@@ -286,3 +286,315 @@ export interface DeviceAddonOrder {
     createdAt: string;
     updatedAt: string;
 }
+export type AdminRangeKey = "7d" | "30d" | "90d" | "all";
+export interface AdminExtremeSale {
+    auctionId: string;
+    deviceId: string;
+    title: string;
+    category: DeviceCategory;
+    grade: DeviceGrade | null;
+    soldPriceInr: string;
+    reservePriceInr: string;
+    sellerLabel: string;
+    buyerLabel: string | null;
+}
+export interface AdminAuctionIntelligenceRow {
+    auctionId: string;
+    deviceId: string;
+    category: DeviceCategory;
+    manufacturer: string;
+    model: string;
+    serialNumber: string | null;
+    grade: DeviceGrade | null;
+    diagnosticVerified: boolean;
+    eraseCertified: boolean;
+    sellerId: string;
+    sellerName: string;
+    sellerEmail: string;
+    sellerRole: UserRole;
+    status: AuctionStatus;
+    outcome: "LIVE" | "SOLD" | "UNSOLD" | "DRAFT";
+    settlementStatus: SettlementStatus;
+    reservePrice: string;
+    bidIncrement: string;
+    lowestBid: string | null;
+    highestBid: string | null;
+    soldPrice: string | null;
+    spreadPct: number | null;
+    bidCount: number;
+    winningBuyerId: string | null;
+    winningBuyerName: string | null;
+    winningBuyerEmail: string | null;
+    platformFeeInr: string | null;
+    addonFeeInr: string | null;
+    sellerPayoutInr: string | null;
+    startTime: string;
+    endTime: string;
+    settledAt: string | null;
+}
+export interface AdminBidLadderItem {
+    id: string;
+    rank: number;
+    amount: string;
+    incrementFromPrev: string | null;
+    bidderId: string;
+    bidderName: string;
+    bidderEmail: string;
+    bidderRole: UserRole;
+    isWinning: boolean;
+    isLeading: boolean;
+    createdAt: string;
+}
+export interface AdminCategoryMetric {
+    category: DeviceCategory;
+    listedCount: number;
+    soldCount: number;
+    gmvInr: string;
+    minSoldInr: string | null;
+    avgSoldInr: string | null;
+    maxSoldInr: string | null;
+}
+export interface AdminAnalyticsData {
+    me: {
+        email: string;
+        role: UserRole;
+        adminKind: AdminKind | null;
+    };
+    range: AdminRangeKey;
+    financialsVisible: boolean;
+    sla: {
+        kycPending: number;
+        compliancePending: number;
+        devicesAwaiting: number;
+        devicesRework: number;
+        hubWipesPending: number;
+        settlementsPending: number;
+        walletsFrozen: number;
+        allowlistPending: number;
+        totalApprovalsPending: number;
+    };
+    kpis: {
+        totalGmvInr: string | null;
+        soldCount: number;
+        liveAuctions: number;
+        closedAuctions: number;
+        unsoldCount: number;
+        sellThroughPct: number;
+        avgRecoveryPct: number | null;
+        avgSalePriceInr: string | null;
+        avgBidsPerLot: number;
+        totalBidsPlaced: number;
+        highestBidInr: string | null;
+        lowestBidInr: string | null;
+        highestSold: AdminExtremeSale | null;
+        lowestSold: AdminExtremeSale | null;
+        platformFeeInr: string | null;
+        addonRevenueInr: string | null;
+        totalRevenueInr: string | null;
+        sellerPayoutsInr: string | null;
+        eraseAttachmentPct: number;
+        sellersTotal: number;
+        sellersIndividual: number;
+        sellersCorporate: number;
+        sellersApproved: number;
+        buyersTotal: number;
+        buyersFunded: number;
+        buyersActiveBidders: number;
+        walletAvailableTotalInr: string | null;
+        walletHeldTotalInr: string | null;
+        devicesTotal: number;
+        devicesAuthorized: number;
+    };
+    categories: AdminCategoryMetric[];
+    funnel: {
+        registeredSellers: number;
+        verifiedSellers: number;
+        devicesListed: number;
+        devicesAuthorized: number;
+        auctionsPublished: number;
+        auctionsSold: number;
+    };
+    eraseImpact: {
+        certifiedSoldCount: number;
+        certifiedAvgSoldInr: string | null;
+        nonCertifiedSoldCount: number;
+        nonCertifiedAvgSoldInr: string | null;
+        liftPct: number | null;
+        selfRunOrders: number;
+        hubOrders: number;
+    };
+    leaderboard: AdminAuctionIntelligenceRow[];
+}
+export interface AdminSellerRow {
+    userId: string;
+    profileId: string | null;
+    profileKind: "INDIVIDUAL" | "CORPORATE";
+    displayName: string;
+    businessName: string | null;
+    email: string;
+    phone: string | null;
+    role: UserRole;
+    accountStatus: UserStatus;
+    otpVerified: boolean;
+    verificationStatus: string;
+    panNumber: string | null;
+    gstNumber: string | null;
+    aadhaarLast4: string | null;
+    bankIfsc: string | null;
+    city: string | null;
+    state: string | null;
+    devicesTotal: number;
+    devicesDraftOrMedia: number;
+    devicesAwaiting: number;
+    devicesAuthorized: number;
+    devicesLive: number;
+    devicesSold: number;
+    eraseOrdersCount: number;
+    soldGmvInr: string;
+    sellerPayoutsInr: string;
+    walletBalanceInr: string;
+    walletStatus: WalletStatus | null;
+    createdAt: string;
+}
+export interface AdminSellerDetail {
+    summary: AdminSellerRow;
+    kycNotes: string | null;
+    bankAccount: string | null;
+    addressLine: string | null;
+    postalCode: string | null;
+    country: string | null;
+    devices: Array<{
+        id: string;
+        category: DeviceCategory;
+        manufacturer: string;
+        model: string;
+        serialNumber: string | null;
+        conditionNotes: string | null;
+        accessories: string | null;
+        status: DeviceStatus;
+        grade: DeviceGrade | null;
+        priceRangeMin: string | null;
+        priceRangeMax: string | null;
+        diagnosticVerified: boolean;
+        eraseCertified: boolean;
+        addonSummary: string | null;
+        addonToken: string | null;
+        createdAt: string;
+    }>;
+    auctions: AdminAuctionIntelligenceRow[];
+}
+export interface AdminBuyerRow {
+    userId: string;
+    buyerProfileId: string | null;
+    displayName: string;
+    businessName: string | null;
+    email: string;
+    phone: string | null;
+    role: UserRole;
+    accountStatus: UserStatus;
+    otpVerified: boolean;
+    gstNumber: string | null;
+    city: string | null;
+    state: string | null;
+    walletId: string | null;
+    walletAvailableInr: string;
+    walletHeldInr: string;
+    walletBalanceInr: string;
+    walletStatus: WalletStatus | null;
+    totalBids: number;
+    lowestBidInr: string | null;
+    highestBidInr: string | null;
+    lotsWon: number;
+    totalSpendInr: string;
+    createdAt: string;
+}
+export interface AdminBuyerDetail {
+    summary: AdminBuyerRow;
+    addressLine: string | null;
+    postalCode: string | null;
+    country: string | null;
+    recentTransactions: Array<{
+        id: string;
+        type: WalletTxnType;
+        amount: string;
+        balanceAfter: string;
+        reason: string;
+        reference: string | null;
+        createdAt: string;
+    }>;
+    bids: Array<{
+        bidId: string;
+        auctionId: string;
+        deviceTitle: string;
+        serialNumber: string | null;
+        sellerName: string;
+        reservePrice: string;
+        amount: string;
+        highestBid: string | null;
+        auctionStatus: AuctionStatus;
+        outcome: "WON" | "LEADING" | "OUTBID";
+        createdAt: string;
+    }>;
+    wonAuctions: AdminAuctionIntelligenceRow[];
+}
+export interface StaffInventoryRow {
+    deviceId: string;
+    category: DeviceCategory;
+    manufacturer: string;
+    model: string;
+    serialNumber: string | null;
+    conditionNotes: string | null;
+    accessories: string | null;
+    status: DeviceStatus;
+    grade: DeviceGrade | null;
+    priceRangeMin: string | null;
+    priceRangeMax: string | null;
+    diagnosticVerified: boolean;
+    eraseCertified: boolean;
+    eraseAddonSummary: string | null;
+    eraseAddonFeeInr: string | null;
+    eraseAddonStatus: EraseAddonStatus | null;
+    customerUserId: string;
+    customerName: string;
+    customerType: "INDIVIDUAL" | "CORPORATE";
+    customerEmail: string;
+    customerPhone: string | null;
+    customerCityState: string | null;
+    customerTaxId: string | null;
+    customerVerification: string;
+    customerWalletBalance: string;
+    auctionId: string | null;
+    auctionStatus: AuctionStatus | null;
+    reservePrice: string | null;
+    highestBid: string | null;
+    settlementStatus: SettlementStatus | null;
+    createdAt: string;
+}
+export interface BuyerDeviceFeedItem {
+    deviceId: string;
+    category: DeviceCategory;
+    manufacturer: string;
+    model: string;
+    serialNumber: string | null;
+    conditionNotes: string | null;
+    accessories: string | null;
+    status: DeviceStatus;
+    grade: DeviceGrade | null;
+    priceRangeMin: string | null;
+    priceRangeMax: string | null;
+    diagnosticVerified: boolean;
+    eraseCertified: boolean;
+    sellerName: string;
+    sellerType: "Individual Seller" | "Corporate Fleet";
+    sellerCity: string | null;
+    sellerState: string | null;
+    sellerVerified: boolean;
+    sellerGstVerified: boolean;
+    auctionId: string | null;
+    auctionStatus: AuctionStatus | null;
+    reservePrice: string | null;
+    currentHighestBid: string | null;
+    bidIncrement: string | null;
+    endTime: string | null;
+    createdAt: string;
+}

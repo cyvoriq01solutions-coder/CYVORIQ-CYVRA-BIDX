@@ -247,6 +247,10 @@ export async function refresh(rawToken: string): Promise<AuthResult> {
     throw AuthErrors.invalidRefreshToken();
   }
 
+  if (stored.user.status === "SUSPENDED" || stored.user.status === "ARCHIVED") {
+    throw AuthErrors.accountNotActive(stored.user.status);
+  }
+
   await prisma.refreshToken.update({
     where: { id: stored.id },
     data: { revokedAt: new Date() },

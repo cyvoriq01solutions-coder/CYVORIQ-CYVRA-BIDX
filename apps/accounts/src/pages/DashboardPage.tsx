@@ -65,8 +65,13 @@ export function DashboardPage() {
             <Link to="/desk/settlements">Inspect auction clearing →</Link>
           </article>
           <article>
-            <h2>Platform accounts</h2>
+            <h2>Seller devices &amp; customers</h2>
             <p className="staff-metric">{m.usersTotal}</p>
+            <Link to="/desk/inventory">View seller inventory →</Link>
+          </article>
+          <article>
+            <h2>Reports center</h2>
+            <p className="staff-metric">11</p>
             <Link to="/desk/reports">Export ledgers →</Link>
           </article>
         </div>

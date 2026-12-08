@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import {
   ForgotPasswordPage,
+  InventoryPanel,
   PORTAL_URLS,
   ReportsPanel,
   SettlementsPanel,
@@ -29,6 +30,7 @@ function AccountsLayout() {
   const { user, logout } = useAuth();
   const links = [
     { to: "/desk", label: "Dashboard", end: true },
+    { to: "/desk/inventory", label: "Seller devices" },
     { to: "/desk/wallets", label: "Wallets & ledger" },
     { to: "/desk/settlements", label: "Settlements" },
     { to: "/desk/reports", label: "Reports" },
@@ -78,6 +80,7 @@ export function App() {
 
           <Route path="/desk" element={<AccountsDeskGuard />}>
             <Route index element={<DashboardPage />} />
+            <Route path="inventory" element={<InventoryPanel />} />
             <Route path="wallets" element={<WalletsPanel />} />
             <Route
               path="settlements"

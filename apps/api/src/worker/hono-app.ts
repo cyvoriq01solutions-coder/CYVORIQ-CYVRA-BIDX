@@ -7,6 +7,7 @@ import { prisma, tryGetPrisma } from "../db.js";
 import { toErrorPayload } from "../http/error-payload.js";
 import * as addonService from "../modules/addons/addon.service.js";
 import * as adminService from "../modules/admin/admin.service.js";
+import * as adminIntelligence from "../modules/admin/admin-intelligence.service.js";
 import * as auctionService from "../modules/auction/auction.service.js";
 import { createAuctionSchema, placeBidSchema } from "../modules/auction/auction.validation.js";
 import { loadEvidenceBytes } from "./storage.js";
@@ -340,6 +341,15 @@ export function createHonoApp() {
   devices.get("/", requireAuthMw, async (c) => {
     return c.json({ success: true, data: await deviceService.listOwnDevices(c.get("user").sub) });
   });
+  devices.get("/buyer-feed", requireAuthMw, async (c) => {
+    const q = c.req.query("q");
+    const category = c.req.query("category");
+    const eraseOnly = c.req.query("eraseOnly") === "true";
+    return c.json({
+      success: true,
+      data: await adminIntelligence.listBuyerDeviceFeed({ q, category, eraseOnly }),
+    });
+  });
   devices.get("/admin/verification-queue", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
     return c.json({ success: true, data: await deviceService.listVerificationQueue() });
   });
@@ -571,6 +581,86 @@ export function createHonoApp() {
   const admin = new Hono<AppEnv>();
   admin.get("/dashboard", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
     return c.json({ success: true, data: await adminService.getDashboard(c.get("user").sub) });
+  });
+  admin.get("/analytics", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.getAnalytics(c.get("user").sub, c.req.query("range")),
+    });
+  });
+  admin.get("/sellers", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.listSellersDirectory({
+        q: c.req.query("q"),
+        type: c.req.query("type"),
+        kyc: c.req.query("kyc"),
+        status: c.req.query("status"),
+        otp: c.req.query("otp"),
+      }),
+    });
+  });
+  admin.get("/sellers/:userId", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.getSellerDetail360(c.req.param("userId")),
+    });
+  });
+  admin.get("/buyers", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.listBuyersDirectory({
+        q: c.req.query("q"),
+        wallet: c.req.query("wallet"),
+        activity: c.req.query("activity"),
+        status: c.req.query("status"),
+        otp: c.req.query("otp"),
+      }),
+    });
+  });
+  admin.get("/buyers/:userId", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.getBuyerDetail360(c.req.param("userId")),
+    });
+  });
+  admin.patch("/users/:userId/status", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.updateUserAccountStatus(
+        c.req.param("userId"),
+        await readJson(c),
+        c.get("user").sub,
+      ),
+    });
+  });
+  admin.get("/auctions/intelligence", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.listAuctionIntelligence({
+        q: c.req.query("q"),
+        outcome: c.req.query("outcome"),
+        category: c.req.query("category"),
+        grade: c.req.query("grade"),
+        eraseOnly: c.req.query("eraseOnly") === "true",
+      }),
+    });
+  });
+  admin.get("/auctions/:auctionId/bids", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.getAuctionBidLadder(c.req.param("auctionId")),
+    });
+  });
+  admin.get("/inventory", requireAuthMw, requireRoleMw("ADMIN", "ACCOUNTS"), async (c) => {
+    return c.json({
+      success: true,
+      data: await adminIntelligence.listStaffInventory({
+        q: c.req.query("q"),
+        category: c.req.query("category"),
+        status: c.req.query("status"),
+      }),
+    });
   });
   admin.get("/allowlist", requireAuthMw, requireRoleMw("ADMIN"), async (c) => {
     await adminService.requireSuper(c.get("user").sub);

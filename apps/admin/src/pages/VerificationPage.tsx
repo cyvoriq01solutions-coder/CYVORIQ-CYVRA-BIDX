@@ -43,8 +43,17 @@ export function VerificationPage() {
 
   const [hubReportKind, setHubReportKind] = useState<EvidenceReportKind>("REPORT_S");
   const [hubCertRef, setHubCertRef] = useState("");
+  const [queueFilter, setQueueFilter] = useState<"ALL" | "HUB_WIPE" | "REWORK">("ALL");
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const visibleQueue = queue.filter((d) => {
+    if (queueFilter === "REWORK") return d.status === "REWORK";
+    if (queueFilter === "HUB_WIPE") {
+      return (d.addons ?? []).some((a) => a.mode === "MANAGED_HUB" && a.status === "HUB_SCHEDULED");
+    }
+    return true;
+  });
 
   async function refresh(selectId?: string) {
     const [list, grades] = await Promise.all([
@@ -194,14 +203,37 @@ export function VerificationPage() {
 
   return (
     <div className="staff-page">
-      <div>
-        <p className="staff-kicker">Technical Inspection Workbench</p>
-        <h1>Device verification queue</h1>
-        <p className="staff-lead">
-          Inspect seller evidence and CYVRA ERASE certificates side-by-side before assigning grade,
-          valuation band, and auction authorization.
-        </p>
-      </div>
+      <header className="staff-page__header">
+        <div>
+          <p className="staff-kicker">Technical Inspection Workbench</p>
+          <h1>Device verification queue</h1>
+          <p className="staff-lead">
+            Inspect seller evidence, CSV metadata, and CYVRA ERASE certificates side-by-side before
+            assigning grade, valuation band, and auction authorization.
+          </p>
+        </div>
+        <div className="staff-segmented" role="group" aria-label="Filter verification queue">
+          {(
+            [
+              ["ALL", `All (${queue.length})`],
+              [
+                "HUB_WIPE",
+                `Hub Wipe Due (${queue.filter((d) => (d.addons ?? []).some((a) => a.mode === "MANAGED_HUB" && a.status === "HUB_SCHEDULED")).length})`,
+              ],
+              ["REWORK", `Rework (${queue.filter((d) => d.status === "REWORK").length})`],
+            ] as const
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              className={`staff-segmented__btn${queueFilter === k ? " is-active" : ""}`}
+              onClick={() => setQueueFilter(k)}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </header>
       {message && <p className="staff-alert">{message}</p>}
 
       <div tabIndex={0} role="region" aria-label="Verification queue table" className="staff-table-wrap">
@@ -209,14 +241,14 @@ export function VerificationPage() {
           <thead>
             <tr>
               <th>Device &amp; Owner</th>
-              <th>Category &amp; Serial</th>
+              <th>Category, Serial &amp; Notes</th>
               <th>CYVRA ERASE / Evidence</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {queue.map((d) => {
+            {visibleQueue.map((d) => {
               const addon = d.addons?.[0];
               return (
                 <tr key={d.id}>
@@ -224,11 +256,16 @@ export function VerificationPage() {
                     <strong>
                       {d.manufacturer} {d.model}
                     </strong>
-                    <div style={{ fontSize: "0.78rem", opacity: 0.8 }}>{d.owner?.email ?? d.ownerId}</div>
+                    <div className="staff-muted-sm">{d.owner?.email ?? d.ownerId}</div>
                   </td>
                   <td>
-                    {d.category}
-                    <div style={{ fontSize: "0.78rem", opacity: 0.8 }}>{d.serialNumber ?? "No S/N"}</div>
+                    <div>
+                      {d.category} · {d.serialNumber ?? "No S/N"}
+                    </div>
+                    {d.conditionNotes && <div className="staff-muted-sm">{d.conditionNotes}</div>}
+                    {d.accessories && (
+                      <div className="staff-muted-sm">Accessories: {d.accessories}</div>
+                    )}
                   </td>
                   <td>
                     <div className="staff-badge-row">
@@ -258,9 +295,9 @@ export function VerificationPage() {
                 </tr>
               );
             })}
-            {queue.length === 0 && (
+            {visibleQueue.length === 0 && (
               <tr>
-                <td colSpan={5}>No devices awaiting verification.</td>
+                <td colSpan={5}>No devices match this verification filter.</td>
               </tr>
             )}
           </tbody>
@@ -276,6 +313,18 @@ export function VerificationPage() {
                 <h2 style={{ margin: 0 }}>
                   {selected.manufacturer} {selected.model}
                 </h2>
+                <p className="staff-muted-sm" style={{ margin: "0.25rem 0 0" }}>
+                  {selected.category}
+                  {selected.serialNumber ? ` · S/N ${selected.serialNumber}` : ""}
+                  {selected.owner?.email ? ` · Seller ${selected.owner.email}` : ""}
+                </p>
+                {(selected.conditionNotes || selected.accessories) && (
+                  <p className="staff-muted-sm" style={{ margin: "0.2rem 0 0" }}>
+                    {selected.conditionNotes ? `Condition: ${selected.conditionNotes}` : ""}
+                    {selected.conditionNotes && selected.accessories ? " · " : ""}
+                    {selected.accessories ? `Accessories: ${selected.accessories}` : ""}
+                  </p>
+                )}
               </div>
             </div>
 

@@ -113,9 +113,14 @@ export async function getSellerById(sellerId: string): Promise<SellerProfile> {
   return seller;
 }
 
-export async function listPendingKyc(): Promise<SellerProfile[]> {
+export async function listPendingKyc() {
   return prisma.seller.findMany({
     where: { kycStatus: "PENDING" },
+    include: {
+      user: {
+        select: { email: true, phone: true, otpVerified: true, createdAt: true },
+      },
+    },
     orderBy: { updatedAt: "asc" },
   });
 }

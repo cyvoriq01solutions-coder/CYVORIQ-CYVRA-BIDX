@@ -11,6 +11,7 @@ import { useAuth } from "../../auth/AuthContext.js";
 import { apiFetch, ApiClientError } from "../../lib/api.js";
 import { DeviceDetailWorkspace } from "../../components/DeviceDetailWorkspace.js";
 import { BulkDeviceCsvCard, type BatchUploadResult } from "../../components/BulkDeviceCsvCard.js";
+import { BuyerDeviceBoard } from "../../components/BuyerDeviceBoard.js";
 import { EraseAddonModal, type EraseAddonModalTarget } from "../../components/EraseAddonModal.js";
 
 function formatInr(value: string | null | undefined): string {
@@ -193,12 +194,20 @@ export function HomeDevicesPage() {
   if (user?.role === "BUYER") {
     return (
       <div className="portal-page">
-        <h1>My devices</h1>
-        <p className="portal-lead">
-          Buyer-only accounts purchase through the marketplace. Individual accounts list devices
-          here.
-        </p>
-        <Link to="/app/marketplace">Open marketplace →</Link>
+        <header className="portal-page__header">
+          <div>
+            <p className="portal-kicker">Verified Buyer Catalog</p>
+            <h1>Seller listed devices</h1>
+            <p className="portal-lead">
+              Browse devices uploaded by registered Individual and Corporate sellers with verified
+              customer details, condition notes, accessories, and live bidding.
+            </p>
+          </div>
+          <Link className="portal__btn portal__btn--primary" to="/app/marketplace">
+            Open live auctions →
+          </Link>
+        </header>
+        <BuyerDeviceBoard canBid />
       </div>
     );
   }
@@ -645,6 +654,8 @@ export function HomeMarketplacePage() {
           </tbody>
         </table>
       </div>
+
+      <BuyerDeviceBoard canBid={canBid} onBidPlaced={refresh} />
     </div>
   );
 }
