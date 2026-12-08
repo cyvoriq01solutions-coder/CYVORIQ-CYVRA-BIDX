@@ -155,12 +155,19 @@ function PortalFrame({
 
     syncLayout(true);
 
-    const observer = new ResizeObserver(() => syncLayout(false));
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => syncLayout(false));
+    });
     observer.observe(header);
     observer.observe(inner);
     observer.observe(menu);
 
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [user?.email, user?.role]);
 
   // Sync aria-expanded and anchor positioning fallback on the wide CYVRA Erase popover.

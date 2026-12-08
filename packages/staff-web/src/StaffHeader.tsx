@@ -103,11 +103,18 @@ export function StaffHeader({
     }
 
     sync(true);
-    const observer = new ResizeObserver(() => sync(false));
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => sync(false));
+    });
     observer.observe(header);
     observer.observe(inner);
     observer.observe(menu);
-    return () => observer.disconnect();
+    return () => {
+      cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [links.length, userEmail]);
 
   return (
